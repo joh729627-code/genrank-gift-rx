@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """GenRank API v2 스냅샷 수집기 (빌드 타임 전용).
 
-- 키는 환경변수 GENRANK_API_KEY 로만 읽는다. (볼트가 명령 실행 시 주입)
+- 키는 환경변수 GENRANK_API_KEY 로만 읽는다. (셸에서 export 하거나 배포 환경변수로 설정)
 - 이미 받아 둔 파일은 건너뛴다(재개 가능). 하루/분당 한도를 지키려고 호출 사이에 2.2초 쉰다.
 - 사용 경로:
     GET /entities/{id}/overview?language=ko   회원 페르소나 56개 카테고리의 상위 3개 브랜드
@@ -36,7 +36,7 @@ from config import PERSONAS  # noqa: E402
 def api_get(path, params=None):
     key = os.environ.get("GENRANK_API_KEY", "")
     if not key:
-        sys.exit("GENRANK_API_KEY not set (vault: GENRANK_API_KEY)")
+        sys.exit("GENRANK_API_KEY is not set. Export it first: export GENRANK_API_KEY=...")
     qs = ("?" + urllib.parse.urlencode(params, safe=",")) if params else ""
     req = urllib.request.Request(BASE + path + qs, headers={
         "Authorization": "Bearer " + key, "User-Agent": UA, "Accept": "application/json"})

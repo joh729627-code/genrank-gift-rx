@@ -2,6 +2,10 @@
 
 **GenRank 2027 개발·영상 공모전 — 개발 트랙 출품작 (참가 번호 0712)**
 
+- **배포 주소**: https://genrank-gift-rx.pages.dev
+- **대표 결과 데모**: https://genrank-gift-rx.pages.dev/result/?s=parents-birthday&b=5-10&c=taste
+- **소스 저장소**: https://github.com/joh729627-code/genrank-gift-rx
+
 > 선물, 실패하기 전에 처방받으세요.
 > 상대와 상황만 고르면, 피해야 할 선물과 안전한 대안을 알려드립니다.
 
@@ -16,7 +20,7 @@ GenRank.com 한국 지수(2026-12-20 주, 방법론 v7.2)를 근거로
 
 을 처방합니다.
 
-- 배포: 정적 HTML 사이트 (`dist/`) — 서버 런타임 의존성 없음
+- 배포: https://genrank-gift-rx.pages.dev (Cloudflare Pages, 정적 HTML `dist/` — 서버 런타임 의존성 없음)
 - 스냅샷 측정 주: **2026-12-20** (한국 지수) · 스냅샷 생성 2026-12-25 · 방법론 **7.2**
 - 출처: **GenRank.com** — 모든 결과·상세 화면에 `출처: GenRank.com`, 측정 주, 해당 GenRank 카테고리/브랜드/질문 페이지 링크를 표시합니다.
 
@@ -35,11 +39,13 @@ GenRank.com 한국 지수(2026-12-20 주, 방법론 v7.2)를 근거로
 필요: Python 3.10+ (빌드 의존 패키지 없음 · 선택: OG 이미지용 Pillow + 한글 폰트)
 
 ```bash
-cd work/contests/genrank-2027/app
+git clone https://github.com/joh729627-code/genrank-gift-rx.git
+cd genrank-gift-rx
 
-# 1) (스냅샷은 저장소에 포함) 새 주 측정으로 갱신할 때만 — 볼트의 GENRANK_API_KEY 필요
-GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_snapshot.py              # 브랜드 overview 167건 (없는 것만)
-GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_snapshot.py --refresh-base  # 카테고리·질문·모델·runs 갱신
+# 1) (스냅샷은 저장소에 포함) 새 주 측정으로 갱신할 때만 — GENRANK_API_KEY 환경변수 필요
+export GENRANK_API_KEY="발급받은_API_키"
+python3 scripts/fetch_snapshot.py              # 브랜드 overview 167건 (없는 것만)
+python3 scripts/fetch_snapshot.py --refresh-base  # 카테고리·질문·모델·runs 갱신
 
 # 2) 정적 사이트 빌드 → dist/
 python3 scripts/build_site.py                      # OG 이미지 포함
@@ -114,12 +120,17 @@ Base: `https://www.genrank.com/api/v2` · 인증 `Authorization: Bearer <GENRANK
 
 ## 6. 개인정보·키 관리
 
-- API 키는 환경변수 `GENRANK_API_KEY`로만 읽습니다(볼트 주입). 저장소·`dist/`·스냅샷 어디에도 키 평문이 없습니다.
+- API 키는 환경변수 `GENRANK_API_KEY`로만 읽습니다(로컬 셸 또는 배포 플랫폼의 환경변수). 저장소·`dist/`·스냅샷 어디에도 키 평문이 없습니다.
 - 로그인·결제·분석 도구·추적 없음. 선택 조건은 결과 링크에 담기고, 체크리스트·최근 처방전은 브라우저 `localStorage`에만 저장됩니다.
 
-## 7. 배포 (다음 단계)
+## 7. 배포
 
-정적 사이트라 어디든 `dist/`만 올리면 됩니다. 배포 시 **사이트 도메인을 넣어 다시 빌드**하세요.
+현재 배포본은 Cloudflare Pages(**Direct Upload**)로 올린 정적 사이트입니다.
+
+- 배포 주소: **https://genrank-gift-rx.pages.dev**
+- 빌드 명령: `python3 scripts/build_site.py --site-url https://genrank-gift-rx.pages.dev` → `dist/` 업로드
+
+정적 사이트라 어디든 `dist/`만 올리면 됩니다. 다른 도메인에 배포할 때는 **사이트 도메인을 넣어 다시 빌드**하세요.
 
 ```bash
 python3 scripts/build_site.py --site-url https://<배포-도메인>
@@ -129,7 +140,7 @@ python3 scripts/build_site.py --site-url https://<배포-도메인>
 - **Vercel**: Framework “Other”, Build Command 위와 동일, Output Directory `dist`.
 - **GitHub Pages**: 저장소에 소스 커밋 후 Actions에서 빌드(또는 `dist/`를 `gh-pages`에 배포). 프로젝트 페이지는 하위 경로(`/repo/`)라 절대경로(`/assets/…`, `/c/…`)를 쓰므로 **커스텀 도메인 또는 사용자 페이지 루트**로 배포해야 깨지지 않습니다.
 - 체크: 배포 후 `/`, `/result/?s=parents-birthday&b=5-10&c=taste`, `/situations/parents-birthday/`, `/c/products-food-tea/`, `/brand/osulloc/`, `/q/food-tea-best-gift-set/`, `/sitemap.xml`, `/robots.txt`가 200인지 확인. `og:url`·`canonical`·`sitemap.xml`이 배포 도메인인지 확인.
-- 제출물 4종(개발 트랙): ① 배포 주소 ② GitHub 공개 저장소 커밋 주소 ③ 시연 영상 ④ 작품 이름·설명. 이 저장소는 API 키를 포함하지 않습니다.
+- 공모전 제출 양식(개발 트랙, https://www.genrank.com/ko-kr/contest/submit/dev): 작품 이름 · GitHub 커밋 주소 · 배포 주소 · 시연 영상 주소(YouTube 등 공개 영상 URL, 길이·형식 자유) · 소셜 게시물 주소(선택, 최대 3개) · 설명(2,000자) · 쓴 AI 도구와 남의 자료(선택, 500자). 이 저장소는 API 키를 포함하지 않습니다.
 
 ## 8. 알려진 한계
 
