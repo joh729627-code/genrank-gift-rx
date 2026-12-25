@@ -158,6 +158,14 @@ class Site:
     def _level_label(self, level):
         return {"fit": "예산과 겹침", "over": "예산 초과 가능", "under": "예산보다 여유", "any": "예산 미정"}.get(level, "")
 
+    def _gr_badge_html(self, it):
+        surf = it.get("surf")
+        n = ("AI 6곳 중 <b>%d곳</b> 언급" % surf) if surf else "AI 6곳 언급 데이터"
+        return ('<div class="gr-badge" data-surf="%s"><span class="gr-badge-n">%s</span>'
+                '<span class="gr-badge-meta">측정 주 %s</span>'
+                '<span class="gr-badge-src">출처 <a href="%s" target="_blank" rel="noopener">GenRank.com</a></span></div>'
+                % (("" if surf is None else str(surf)), n, C.MEASURED_WEEK, C.GENRANK_BASE))
+
     def sets_html(self, rx):
         ds = self.ds
         out = []
@@ -169,29 +177,35 @@ class Site:
                 alt = ds.brands.get(it["alt"]) if it.get("alt") else None
                 ev = "".join("<li>%s</li>" % esc(e["text"]) for e in it["ev"])
                 q_ev = next((e for e in it["ev"] if e.get("k") == "q" and e.get("slug")), None)
-                qlink = ('<a href="%s" target="_blank" rel="noopener">질문 페이지</a>' % q(C.GENRANK_QUESTION_URL.format(slug=q_ev["slug"]))) if q_ev else ""
+                q_slug = it.get("qslug") or (q_ev["slug"] if q_ev else None)
+                qlink = ('<a href="%s" target="_blank" rel="noopener">질문 페이지</a>' % q(C.GENRANK_QUESTION_URL.format(slug=q_slug))) if q_slug else ""
                 items.append(
                     '<div class="rx-item">'
                     '<div class="rx-item-cat"><span>%s</span><span>·</span><span>%s개 브랜드 중 상위</span></div>'
                     '<div class="rx-item-brand"><a href="/brand/%s/">%s</a></div>'
+                    '%s'
                     '<p class="rx-item-why">%s</p>'
                     '<ul class="ev-list">%s</ul>'
-                    '<div class="ev-links"><span class="ev-k">GenRank</span>'
-                    '<a href="%s" target="_blank" rel="noopener">브랜드 페이지</a>'
-                    '<a href="%s" target="_blank" rel="noopener">%s 카테고리</a>%s'
-                    '<span class="ev-k">이 사이트</span><a href="/c/%s/">카테고리 처방</a><a href="/brand/%s/">브랜드 상세</a></div>'
+                    '<div class="ev-links gr-links"><span class="ev-k">GenRank.com 원문</span>'
+                    '<a href="%s" target="_blank" rel="noopener">%s 브랜드 페이지</a>'
+                    '<a href="%s" target="_blank" rel="noopener">%s 카테고리 페이지</a>%s</div>'
+                    '<div class="ev-links site-links"><span class="ev-k">이 사이트</span><a href="/c/%s/">카테고리 처방</a><a href="/brand/%s/">브랜드 상세</a></div>'
                     '%s</div>'
-                    % (esc(cat["name"]), esc(cat["total"]), esc(b["slug"]), esc(b["name"]), esc(it["why"]), ev,
-                       q(C.GENRANK_BRAND_URL.format(slug=b["slug"])), q(C.GENRANK_CAT_URL.format(key=it["cat"])), esc(cat["name"]), qlink,
+                    % (esc(cat["name"]), esc(cat["total"]), esc(b["slug"]), esc(b["name"]),
+                       self._gr_badge_html(it), esc(it["why"]), ev,
+                       q(C.GENRANK_BRAND_URL.format(slug=b["slug"])), esc(b["name"]),
+                       q(C.GENRANK_CAT_URL.format(key=it["cat"])), esc(cat["name"]), qlink,
                        esc(it["cat"]), esc(b["slug"]),
                        ('<div class="alt-line"><span class="alt-k">다른 브랜드</span><a href="/brand/%s/">%s</a><span class="muted">같은 카테고리의 다른 선택</span></div>' % (esc(alt["slug"]), esc(alt["name"]))) if alt else "")
                 )
             bq = "".join('<span class="bq">‘%s’ 질문 근거</span>' % esc(x["text"]) for x in st.get("budgetQs", []))
+            legal = st.get("legal")
+            legal_pill = ('<span class="legal-pill is-%s">%s</span>' % (legal["level"], esc(legal["label"]))) if legal else ""
             out.append(
                 '<article class="rx-set"><div class="rx-set-top"><span class="set-no">안 %d</span><h3 class="set-label">%s</h3>'
-                '<span class="set-sub">%s</span><span class="badge is-%s">%s</span></div>'
+                '<span class="set-sub">%s</span><span class="set-tags">%s<span class="badge is-%s">%s</span></span></div>'
                 '<div class="rx-set-body">%s<div class="set-budget"><span>%s</span>%s</div></div></article>'
-                % (st["no"], esc(st["label"]), esc(st["sub"]), st["budget"]["level"], esc(self._level_label(st["budget"]["level"])),
+                % (st["no"], esc(st["label"]), esc(st["sub"]), legal_pill, st["budget"]["level"], esc(self._level_label(st["budget"]["level"])),
                    "".join(items), esc(st["budget"]["text"]), bq)
             )
         return "".join(out)
@@ -199,14 +213,89 @@ class Site:
     def avoid_html(self, rx):
         out = []
         for i, a in enumerate(rx["avoid"]):
+            tags = "".join('<span class="av-tag">%s</span>' % esc(t) for t in (a.get("tagLabels") or []))
+            top = a.get("top")
+            data_line = ""
+            if top:
+                data_line = ('<span class="av-data">GenRank: 이 카테고리 1위 %s · 4주 언급률 %s%% · %s개 브랜드</span>'
+                             % (esc(top["name"]), top["inc"], a["total"]))
             out.append(
                 '<li><span class="av-n">%02d</span><div><div class="av-name">%s</div><p class="av-reason">%s</p>'
-                '<div class="av-meta"><span>참고 가격대 %s · 구매처 확인</span><span>%s개 브랜드</span>'
+                '<div class="av-ev"><span class="av-rule">규칙 근거</span>%s%s</div>'
+                '<div class="av-meta"><span>참고 가격대 %s · 구매처 확인</span>'
                 '<a href="%s" target="_blank" rel="noopener">GenRank %s 카테고리</a><a href="/c/%s/">이 카테고리 처방 보기</a></div></div></li>'
-                % (i + 1, esc(a["name"]), esc(a["reason"]), esc(a["guide"]), esc(a["total"]),
+                % (i + 1, esc(a["name"]), esc(a["reason"]), tags, data_line, esc(a["guide"]),
                    q(C.GENRANK_CAT_URL.format(key=a["cat"])), esc(a["name"]), esc(a["cat"]))
             )
         return "".join(out)
+
+    def verdict_html(self, rx):
+        r = rx["risk"]
+        pts = "".join('<li><span class="vp-k">%s</span><span class="vp-v">%s</span></li>' % (esc(p["k"]), esc(p["v"])) for p in r["points"])
+        return (
+            '<div class="verdict is-%s">'
+            '<div class="verdict-gauge"><span class="vg-l">실패 위험</span><span class="vg-v">%s</span><span class="vg-s">%d<small>/100</small></span></div>'
+            '<div class="verdict-body"><p class="verdict-advice">%s</p><ul class="verdict-points">%s</ul>'
+            '<p class="verdict-foot">걱정 유형·예산 불확실성·금지 품목 위험 태그로 계산한 참고 지수입니다(규칙 기반 · 서비스 자체 판단).</p></div></div>'
+            % (r["level"], esc(r["label"]), r["score"], esc(r["advice"]), pts))
+
+    def legal_html(self, rx):
+        L = rx.get("legal")
+        if not L:
+            return ""
+        url = urllib.parse.quote(L["url"], safe="/:?=&%#")
+        return (
+            '<aside class="legal-box" aria-label="청탁금지법 기준 안내">'
+            '<div class="lb-head"><span class="lb-tag">%s 기준</span><b>은사·직장동료 선물 — 직무 관련 공직자등에게는 금액 한도가 있습니다</b></div>'
+            '<ul class="lb-list">'
+            '<li><b>선물: %s</b> (일반 물품·용역상품권)</li>'
+            '<li>%s</li><li>%s</li><li>%s</li><li>%s</li><li>%s</li>'
+            '</ul>'
+            '<p class="lb-note">%s (%s) · <a href="%s" target="_blank" rel="noopener">시행령 별표 1 보기</a></p>'
+            '</aside>'
+            % (esc(L["name"]), esc(L["gift"].replace("선물 1회 ", "")), esc(L["agri"]), esc(L["meal"]), esc(L["condolence"]),
+               esc(L["excluded"]), esc(L["non_duty"]), esc(L["note"]), esc(L["asof"]), url))
+
+    def calc_html(self, sit_slug=None):
+        opts = []
+        for s in self.ds.situations:
+            lead = s.get("lead", list(C.DEFAULT_LEAD))
+            opts.append('<option value="%s" data-lead-min="%d" data-lead-max="%d"%s>%s</option>'
+                        % (esc(s["slug"]), lead[0], lead[1], " selected" if sit_slug == s["slug"] else "", esc(s["cardName"])))
+        return (
+            '<div class="calc-box" data-datecalc>'
+            '<div class="calc-inputs">'
+            '<label class="ci"><span class="ci-k">받을 날짜</span><input type="date" data-dc-date min="2026-12-26" max="2027-12-31"></label>'
+            '<label class="ci"><span class="ci-k">상황</span><select data-dc-sit>%s</select></label>'
+            '<div class="calc-actions"><button type="button" class="btn btn-sm" data-dc-save>기념일로 저장 (D-day)</button>'
+            '<button type="button" class="btn-ghost btn-sm" data-dc-ics>캘린더 알림 .ics (2주 전)</button></div>'
+            '</div>'
+            '<div class="calc-out" data-dc-out aria-live="polite"><p class="co-hint">받을 날짜를 고르면 주말·공휴일을 뺀 주문 마감일을 거꾸로 계산합니다.</p></div>'
+            '<p class="calc-note">공휴일은 관공서 공휴일(2027년 월력요항, 대체공휴일 포함) 기준 · 임시공휴일과 택배사 사정은 반영되지 않습니다.</p>'
+            '</div>' % "".join(opts))
+
+    def facts_html(self):
+        cards = []
+        for i, f in enumerate(self.ds.facts):
+            links = "".join('<a href="%s" target="_blank" rel="noopener">%s</a>' % (esc(l["url"]), esc(l["label"])) for l in f["links"])
+            cards.append(
+                '<article class="fact-card">'
+                '<div class="fc-no">FACT %02d</div>'
+                '<div class="fc-stat">%s</div>'
+                '<div class="fc-kicker">%s</div>'
+                '<h3 class="fc-title">%s</h3>'
+                '<p class="fc-body">%s</p>'
+                '<div class="fc-links"><span class="ev-k">GenRank.com</span>%s</div>'
+                '</article>'
+                % (i + 1, esc(f["stat"]), esc(f["kicker"]), esc(f["title"]), esc(f["body"]), links)
+            )
+        return (
+            '<section id="facts" class="sec facts-sec" aria-label="의외의 선물 데이터 팩트">'
+            '<div class="sec-head"><span class="sec-no">✦</span><h2>의외의 선물 데이터 팩트</h2>'
+            '<span class="sec-aside">GenRank API v2 스냅샷에서 직접 계산 · 측정 주 %s</span></div>'
+            '<p class="sec-intro">105개 선물 카테고리 · 40,773개 브랜드 · AI 6곳 · 질문 954개(active 709) 스냅샷에서 뽑은, 검색만으로는 잘 안 보이는 사실 4가지. 모든 수치는 GenRank.com 페이지에서 확인할 수 있습니다.</p>'
+            '<div class="fact-grid">%s</div></section>'
+            % (C.MEASURED_WEEK, "".join(cards)))
 
     def questions_html(self, questions, with_tag=True):
         out = []
@@ -227,9 +316,11 @@ class Site:
         for i, p in enumerate(personas):
             p_opts.append(
                 '<button type="button" class="opt" data-persona="%s" aria-pressed="false">'
-                '<span class="opt-top">%s<span class="opt-name">%s</span><span class="opt-num">%02d</span></span>'
+                '<span class="opt-top">%s<span class="opt-name">%s</span>%s<span class="opt-num">%02d</span></span>'
                 '<span class="opt-desc">%s — %s</span></button>'
-                % (p["id"], persona_icon(p["id"]), esc(p["name"]), i + 1, esc(p["line"]), esc(p["desc"]))
+                % (p["id"], persona_icon(p["id"]), esc(p["name"]),
+                   ' <span class="opt-tag">청탁금지법 기준</span>' if p["id"] == "colleagues" else "",
+                   i + 1, esc(p["line"]), esc(p["desc"]))
             )
         b_opts = []
         for i, b in enumerate(ds.budgets):
@@ -251,16 +342,21 @@ class Site:
         )
         chips = "".join('<a class="pill" href="/c/%s/">%s</a>' % (esc(k), esc(ds.cats[k]["name"])) for k in ds.pool_keys[:14])
 
+        hero_fact_html = ""
+        if ds.facts:
+            hero_fact_html = ('<p class="hero-fact"><span class="hf-k">데이터 팩트</span>%s <a href="#facts">사실 4개 더 보기 ↓</a></p>'
+                              % esc(ds.facts[0]["title"]))
+
         body = (
             '<div class="wrap">\n'
             '<section class="hero">\n'
-            '<div>\n'
+            '<div class="hero-copy">\n'
             '<p class="kicker">GenRank 2027 공모전 개발 트랙 · 측정 주 %s</p>\n'
             '<h1 class="hero-title">%s</h1>\n'
             '<p class="hero-sub">%s</p>\n'
             '<div class="hero-cta-row"><a class="btn" href="#diagnose" data-start>%s <span class="arr">↓</span></a>'
             '<span class="muted small">4가지만 고르면 끝 · 로그인 없음</span></div>\n'
-            '<p class="hero-fine">누구에게 7 · 상황 13 · 예산 6구간 · 걱정 5 &nbsp;→&nbsp; 피해야 할 선물 + 대안 3안 + 건네는 말 + 내 선물 처방전</p>\n'
+            '%s\n'
             '</div>\n'
             '<aside class="slip" aria-label="처방전 예시">\n'
             '<div class="slip-top"><span>GIFT PRESCRIPTION</span><span>2026-12-20 주</span></div>\n'
@@ -289,22 +385,23 @@ class Site:
 
             '<div class="step" data-step="1">'
             '<h2 class="step-title" tabindex="-1">누구에게 선물하나요?</h2>'
-            '<p class="step-hint">받는 분을 고르면 다음 단계로 넘어갑니다.</p>'
+            '<p class="step-hint">받는 분을 고르면 다음 단계로 넘어갑니다. 직장동료·은사를 고르면 청탁금지법 기준도 함께 표시합니다.</p>'
             '<div class="opt-grid" role="group" aria-label="받는 분">%s</div></div>\n'
 
             '<div class="step" data-step="2" hidden>'
             '<h2 class="step-title" tabindex="-1">어떤 상황인가요?</h2>'
-            '<p class="step-hint">상황을 고르면 그 자리에 맞는 처방 순서가 달라집니다.</p>'
+            '<p class="step-hint">상황을 고르면 그 자리에 맞는 처방 순서와 주문 여유가 달라집니다.</p>'
+            '<p class="legal-hint" data-legal-hint hidden><b>청탁금지법(김영란법) 기준</b> 직무 관련 공직자·교원 등에게는 선물 1회 5만원 이하(2024.8.27. 시행령 개정). 결과 화면에 기준 배지와 유의사항을 표시합니다.</p>'
             '<div class="opt-grid" data-opts="situations" role="group" aria-label="상황"></div></div>\n'
 
             '<div class="step" data-step="3" hidden>'
             '<h2 class="step-title" tabindex="-1">예산은 어느 정도인가요?</h2>'
-            '<p class="step-hint">가격은 데이터에 없어서 단정하지 않습니다. 예산에 맞는 질문과 참고 가격대 가이드로 고릅니다.</p>'
+            '<p class="step-hint">가격은 데이터에 없어서 단정하지 않습니다. 예산에 맞는 질문과 참고 가격대 가이드로 고릅니다. ‘아직 미정’이면 참고 상한 30만원 이내 카테고리로 우선 처방합니다.</p>'
             '<div class="opt-grid" role="group" aria-label="예산">%s</div></div>\n'
 
             '<div class="step" data-step="4" hidden>'
             '<h2 class="step-title" tabindex="-1">가장 피하고 싶은 실패는 무엇인가요?</h2>'
-            '<p class="step-hint">이 답에 따라 ‘피해야 할 선물’과 3안의 순서가 바뀝니다.</p>'
+            '<p class="step-hint">이 답에 따라 ‘실패 위험 판정’과 ‘피해야 할 선물(금지 목록)’, 3안의 순서가 바뀝니다.</p>'
             '<div class="opt-grid" role="group" aria-label="걱정">%s</div></div>\n'
 
             '<div class="step-foot" style="padding:0 24px 18px;border-top:0;margin-top:0"><button type="button" class="btn-ghost btn-sm" data-back hidden>← 이전 단계</button>'
@@ -312,26 +409,35 @@ class Site:
             '</div>\n<p class="wizard-msg" id="wizard-msg" role="status"></p>\n'
             '</section>\n'
 
+            '<div class="wrap">%s</div>\n'
+
+            '<section id="datecalc" class="wrap calc-sec" aria-label="받을 날짜 주문 마감일 계산기">\n'
+            '<div class="sec-head"><span class="sec-no">⏱</span><h2>받을 날짜 → 주문 마감일 역산</h2><span class="sec-aside">주말·공휴일 제외 · 영업일 기준</span></div>\n'
+            '<p class="sec-intro">기념일만 입력하면 주말과 공휴일을 건너뛰고 <b>권장 주문일</b>과 <b>늦어도 이 날</b>을 거꾸로 계산합니다. 기념일은 브라우저에 D-day로 저장되고, 캘린더(.ics)로 2주 전 알림도 받을 수 있습니다.</p>\n'
+            '%s'
+            '</section>\n'
+
             '<div class="wrap"><div class="home-lower">\n'
             '<section><h2 class="block-title">상황별 선물 처방 <span class="mono">13 SITUATIONS</span></h2>'
             '<ul class="sit-list">%s</ul>'
             '<p style="margin-top:14px"><a class="link-more" href="/situations/">상황별 페이지 전체 보기 →</a></p></section>\n'
             '<aside>'
+            '<div class="recent-box dday-box" id="dday-box" hidden><h3>다가오는 기념일 (D-day)</h3><ul></ul></div>\n'
             '<div class="recent-box" id="recent-box" hidden><h3>최근 처방전</h3><ul></ul></div>\n'
             '<div class="note-box" style="margin-top:16px"><h3>이 서비스는</h3>'
-            '<p>받는 사람·상황·예산·걱정을 고르면 <b>피해야 할 선물</b>과 <b>안전한 대안 3안</b>을 처방합니다. 순위표를 다시 그리는 대신, 2026-12-20 주 GenRank.com 한국 지수(AI 6곳에 같은 질문을 했을 때 답변에 가장 많이 언급된 브랜드)와 소비자 질문 원문을 읽어 <b>선물 결정</b>에 필요한 형태로 바꿨습니다.</p>'
+            '<p>받는 사람·상황·예산·걱정을 고르면 <b>실패 위험 판정</b>과 <b>피해야 할 선물(금지 목록)</b>, <b>안전한 대안 3안</b>을 처방합니다. 순위표를 다시 그리는 대신, 2026-12-20 주 GenRank.com 한국 지수(AI 6곳에 같은 질문을 했을 때 답변에 가장 많이 언급된 브랜드)와 소비자 질문 원문을 읽어 <b>선물 결정</b>에 필요한 형태로 바꿨습니다.</p>'
             '<p><a class="link-more" href="/about/">데이터 쓰임과 한계 보기 →</a></p></div>\n'
             '<div class="note-box" style="margin-top:16px"><h3>선물 카테고리 %d</h3><p class="small muted">카테고리마다 AI 6곳이 가장 많이 언급한 브랜드 3곳과 선물 포인트를 정리했습니다.</p>'
             '<div class="cat-chips">%s</div><p style="margin-top:10px"><a class="link-more" href="/categories/">카테고리 전체 보기 →</a></p></div>\n'
             '</aside>\n'
             '</div></div>\n'
             % (C.MEASURED_WEEK, esc(C.SERVICE_HERO_TITLE), esc(C.SERVICE_HERO_SUB), esc(C.SERVICE_HERO_CTA),
-               C.MEASURED_WEEK, "".join(p_opts), "".join(b_opts), "".join(c_opts), C.MEASURED_WEEK,
-               sit_rows, len(ds.pool_keys), chips)
+               hero_fact_html, C.MEASURED_WEEK, "".join(p_opts), "".join(b_opts), "".join(c_opts), C.MEASURED_WEEK,
+               self.facts_html(), self.calc_html(), sit_rows, len(ds.pool_keys), chips)
         )
-        title = "%s | %s" % (C.SERVICE_NAME, "선물 실패 방지 처방전")
         title = "선물, 실패하기 전에 처방받으세요 — AI 6곳 언급 데이터 선물 처방전"
-        desc = "상대와 상황, 예산, 피하고 싶은 실패만 고르면 AI 6곳이 가장 많이 언급한 브랜드로 피해야 할 선물과 안전한 대안 3안, 건네는 말, 내 선물 처방전 이미지를 만들어 드립니다. 출처: GenRank.com"
+        desc = ("상대와 상황, 예산, 피하고 싶은 실패만 고르면 AI 6곳이 가장 많이 언급한 브랜드로 실패 위험 판정, 피해야 할 선물(금지 목록), "
+                "안전한 대안 3안, 건네는 말, 주문 마감일 계산기, 캘린더 알림, 내 선물 처방전 이미지를 만들어 드립니다. 출처: GenRank.com")
         jsonld = {
             "@context": "https://schema.org", "@type": "WebSite", "name": C.SERVICE_NAME,
             "url": self.url("/"), "inLanguage": "ko",
@@ -350,8 +456,8 @@ class Site:
             '<noscript><div class="error-box"><h2>자바스크립트가 필요합니다</h2><p>이 처방전 화면은 번들된 스냅샷 데이터로 결과를 그립니다. 자바스크립트를 켜거나, <a href="/situations/">상황별 선물 처방</a> 페이지에서 미리 계산된 처방을 볼 수 있습니다.</p></div></noscript>\n'
             '</div>\n</div>\n' % (C.MEASURED_WEEK, C.GENRANK_BASE)
         )
-        title = "선물 처방전 결과 — 받는 분·상황·예산별 3안 | 선물 실패 방지 처방전"
-        desc = "받는 분·상황·예산·걱정을 골라 만든 선물 처방전입니다. 피해야 할 선물, AI 6곳 언급 데이터 기반 안전한 대안 3안, 건네는 말, 체크리스트, 공유 카드. 출처: GenRank.com"
+        title = "선물 처방전 결과 — 실패 위험 판정·금지 목록·대안 3안 | 선물 실패 방지 처방전"
+        desc = "받는 분·상황·예산·걱정을 골라 만든 선물 처방전입니다. 실패 위험 판정, 피해야 할 선물(금지 목록), AI 6곳 언급 데이터 기반 안전한 대안 3안, 건네는 말, 주문 마감일 계산기·캘린더 알림, 공유 카드. 출처: GenRank.com"
         self.write("/result/", self.page(title, desc, "/result/", "default", body, bodyclass="page-result", datapage="result"))
 
     # ── 3. 상황별 ──────────────────────────────────────────────────────────
@@ -425,11 +531,14 @@ class Site:
             '<div class="pill-row"><span class="pill-label">걱정</span>%s</div></div>'
             '</header>\n'
 
-            '<section class="sec"><div class="sec-head"><span class="sec-no">①</span><h2>이 상황의 진단</h2></div>'
+            '<section class="sec"><div class="sec-head"><span class="sec-no">①</span><h2>실패 위험 판정</h2><span class="sec-aside">규칙 기반 · GenRank 데이터 대조</span></div>'
             '<p class="sec-intro" style="font-size:1rem;color:var(--ink)">%s <span class="muted">— %s</span></p>'
+            '%s'
             '<p class="small muted">기본 처방은 예산 미정 · 걱정 없음 기준입니다. 위의 예산·걱정 버튼을 누르면 그 조합의 처방전이 열립니다.</p></section>\n'
 
-            '<section class="sec"><div class="sec-head"><span class="sec-no">②</span><h2>피해야 할 선물</h2><span class="sec-aside">%s</span></div>'
+            '%s'
+
+            '<section class="sec"><div class="sec-head"><span class="sec-no">②</span><h2>피해야 할 선물 — 금지 목록</h2><span class="sec-aside">%s</span></div>'
             '<p class="sec-intro">%s 아래 이유는 이 서비스의 선물 판단 기준이며, 가격대는 참고용 가이드입니다.</p>'
             '<ol class="avoid-list">%s</ol></section>\n'
 
@@ -442,6 +551,10 @@ class Site:
             '<div class="card-msg"><div class="cm-label">%s · %s</div><blockquote>%s</blockquote>'
             '<p class="cm-foot">문구는 예시입니다. 받는 분과의 관계에 맞게 한 줄만 바꿔도 좋습니다.</p></div></section>\n'
 
+            '<section class="sec calc-sec" id="datecalc"><div class="sec-head"><span class="sec-no">⑤</span><h2>받을 날짜 → 주문 마감일 역산</h2><span class="sec-aside">주말·공휴일 제외 · 영업일 기준</span></div>'
+            '<p class="sec-intro">%s 상황의 주문 여유(%s)를 기본값으로 넣었습니다. 날짜를 고르면 주말·공휴일을 뺀 권장 주문일과 늦어도 이 날을 계산하고, 기념일 D-day 저장과 캘린더(.ics) 2주 전 알림을 할 수 있습니다.</p>'
+            '%s</section>\n'
+
             '<div class="cols-2"><section class="sec"><div class="sec-head"><h2>이 상황에서 자주 묻는 질문</h2></div>'
             '<ul class="q-list">%s</ul></section>'
             '<section class="sec"><div class="sec-head"><h2>이 상황의 카테고리·브랜드</h2></div>'
@@ -452,10 +565,12 @@ class Site:
             '%s\n</div>'
             % (esc(s["menu"]), esc(s["h1"]), esc(s["intro"]), esc(p["name"]), C.MEASURED_WEEK, C.METHODOLOGY_VERSION, C.GENRANK_BASE,
                esc(slug), esc(slug), budget_pills, concern_pills,
-               esc(rx["diagnosis"]), esc(s["note"]),
+               esc(rx["diagnosis"]), esc(s["note"]), self.verdict_html(rx),
+               self.legal_html(rx),
                esc(rx["avoidTitle"]), esc(rx["avoidHelp"]), self.avoid_html(rx),
                C.MEASURED_WEEK, self.sets_html(rx), esc(rx["insight"]),
                esc(s["cardName"]), esc(s["timing"]), esc(rx["cardMessage"]),
+               esc(s["cardName"]), esc(s["timing"]), self.calc_html(slug),
                self.questions_html(rx["questions"]), cats_html, brand_chips, other, self.source_box())
         )
         self.write(path, self.page(s["title"], s["summary"], path, "situations/" + slug, body, active="situations", jsonld=jsonld))
@@ -745,7 +860,10 @@ class Site:
             '<li><b>1. 스냅샷</b> — 빌드 타임에 GenRank API v2에서 카테고리·질문·브랜드 overview를 받아 JSON으로 저장합니다(일요일 한도를 피해 주 1회 갱신). 브라우저는 API를 직접 부르지 않고, 이 스냅샷을 번들로 읽습니다.</li>'
             '<li><b>2. 카테고리 후보</b> — 수령인 7종 × 선물 카테고리 56개. 각 카테고리의 GenRank 주간 지수 상위 3곳 브랜드와 ‘선물’ 질문·예산 표현 질문(active)을 붙입니다.</li>'
             '<li><b>3. 점수</b> — 상황(우선 카테고리) + 예산(가격 표현 질문·참고 가격대 겹침) + 걱정(취향·내구재·고가·가격 폭) + 브랜드 언급률을 합쳐 순서를 정합니다.</li>'
-            '<li><b>4. 처방전</b> — 1순위(정석) / 2·3순위 조합 / 예산 맞춤·대안 = 3안, 피해야 할 선물 2~3개, 건네는 말, 체크리스트, 공유 카드를 만듭니다.</li>'
+            '<li><b>4. 처방전</b> — 1순위(정석) / 2·3순위 조합 / 예산 맞춤·대안 = 3안 — 각 카드 안에 ‘AI 6곳 중 몇 곳 언급 · 측정 주 · 출처 GenRank.com’ 배지와 브랜드·카테고리·질문 페이지 직접 링크를 붙입니다. 피해야 할 선물 2~3개(금지 목록 — 규칙 근거 + GenRank 데이터), 건네는 말, 체크리스트, 공유 카드를 만듭니다.</li>'
+            '<li><b>5. 실패 위험 판정</b> — 걱정 유형·예산 불확실성·금지 품목 위험 태그로 100점 만점의 참고 지수와 ‘높음/보통/낮음’을 결정적으로 계산해 결과의 첫 화면에 둡니다(서비스 자체 규칙).</li>'
+            '<li><b>6. 행동으로</b> — 받을 날짜를 넣으면 주말·공휴일(2027년 월력요항)을 뺀 주문 마감일을 역산하고, 기념일 D-day 저장(localStorage)·기념일 2주 전 알림 캘린더(.ics)·쇼핑 검색 링크·결과 링크 복사/공유를 제공합니다. 은사·직장동료 선물에는 청탁금지법(김영란법) 기준 배지와 유의사항을 붙입니다.</li>'
+            '<li><b>7. 의외의 데이터 팩트</b> — 105개 선물 카테고리·40,773개 브랜드·954개 질문(active 709) 스냅샷에서 직접 계산한 사실 4가지(‘선물’ 질문은 709개 중 14개, 대표 브랜드 언급률 8.4배 차이 등)를 홈에 근거 링크와 함께 보여 줍니다.</li>'
             '</ol></section>\n'
             '<section class="sec"><div class="sec-head"><h2>데이터와 출처</h2></div>'
             '<ul class="plain-list">'
