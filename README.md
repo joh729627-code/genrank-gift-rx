@@ -1,0 +1,140 @@
+# 선물 실패 방지 처방전 (Gift Rx)
+
+**GenRank 2027 개발·영상 공모전 — 개발 트랙 출품작 (참가 번호 0712)**
+
+> 선물, 실패하기 전에 처방받으세요.
+> 상대와 상황만 고르면, 피해야 할 선물과 안전한 대안을 알려드립니다.
+
+받는 분(7종) · 상황(13종) · 예산(6구간) · 가장 피하고 싶은 실패(5종)를 고르면,
+GenRank.com 한국 지수(2026-12-20 주, 방법론 v7.2)를 근거로
+
+1. **① 진단 한 줄** — "취향을 모르는 상대에게, 무난함이 필요한 상황입니다."
+2. **② 피해야 할 선물 2~3개** — 이유 + 참고 가격대 + GenRank 카테고리 링크
+3. **③ 안전한 처방 대안 3안** — 카테고리 대표 브랜드 조합, 왜 안전한지 한 문장, 4주 언급률·주간 지수·공동 언급·소비자 질문 근거
+4. **④ 건네는 말** — 카드에 적기 좋은 짧은 문구
+5. **⑤ 구매 전 체크리스트** (브라우저에 체크 상태 저장) · **⑥ 내 선물 처방전 PNG 저장 / 결과 링크 복사** · **⑦ 처방 근거(질문 원문·출처·측정 주·모델 6곳)**
+
+을 처방합니다.
+
+- 배포: 정적 HTML 사이트 (`dist/`) — 서버 런타임 의존성 없음
+- 스냅샷 측정 주: **2026-12-20** (한국 지수) · 스냅샷 생성 2026-12-25 · 방법론 **7.2**
+- 출처: **GenRank.com** — 모든 결과·상세 화면에 `출처: GenRank.com`, 측정 주, 해당 GenRank 카테고리/브랜드/질문 페이지 링크를 표시합니다.
+
+---
+
+## 1. 무엇이 다른가 (기존 '순위표'가 아닌 이유)
+
+- 순위표·대시보드·AI별 비교·챗봇이 아니라 **선물 결정과 행동**을 만드는 도구입니다.
+  받는 사람·상황·예산·걱정이라는 GenRank에 없는 축을 데이터 위에 씌워, 카테고리 순서와 처방 브랜드·피해야 할 선물·건네는 말·체크리스트·공유 카드를 계산합니다.
+- GenRank 주간 지수에서 **각 카테고리 상위 3곳 안에 오른 브랜드**만 사용하고, 순위는 “AI 6곳에 같은 질문을 했을 때 답변에 가장 많이 언급된 브랜드”라는 뜻으로만 표기합니다. 품질·판매량 순위나 GenRank의 보증이 아닙니다.
+- 가격은 GenRank API에 없으므로 **단정하지 않습니다**. 예산은 ⑴ 가격 상한/구간이 들어간 **active 질문**과 ⑵ 서비스 자체의 **참고 가격대 가이드**(GenRank 데이터 아님을 화면에 명시)로만 안내하고, 체크리스트 첫 항목이 “최종 가격은 구매처에서 확인”입니다.
+- **retired 질문은 어디에도 쓰지 않습니다** (전부 active 질문만 사용).
+
+## 2. 실행·빌드 방법
+
+필요: Python 3.10+ (빌드 의존 패키지 없음 · 선택: OG 이미지용 Pillow + 한글 폰트)
+
+```bash
+cd work/contests/genrank-2027/app
+
+# 1) (스냅샷은 저장소에 포함) 새 주 측정으로 갱신할 때만 — 볼트의 GENRANK_API_KEY 필요
+GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_snapshot.py              # 브랜드 overview 167건 (없는 것만)
+GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_snapshot.py --refresh-base  # 카테고리·질문·모델·runs 갱신
+
+# 2) 정적 사이트 빌드 → dist/
+python3 scripts/build_site.py                      # OG 이미지 포함
+python3 scripts/build_site.py --no-og              # 빠른 빌드
+python3 scripts/build_site.py --site-url https://your-domain.example   # canonical / og:url / sitemap 도메인 지정
+
+# 3) 로컬 미리보기
+python3 -m http.server 8000 --directory dist       # http://localhost:8000/
+```
+
+- `scripts/config.py` — 수령인·상황·예산·걱정·카테고리 참고 가이드(편집 설정)
+- `scripts/dataset.py` — 스냅샷 → 브랜드/카테고리/질문 레코드 + (13 상황 × 6 예산 × 5 걱정 = **390개 처방전**) 계산
+- `scripts/build_site.py` — HTML 554쪽 + OG 이미지 + sitemap + robots 생성
+- `static/assets/styles.css`, `static/assets/app.js` — 디자인·진단 마법사·결과 렌더·공유 카드(Canvas)
+- `data/snapshot/` — API 응답 스냅샷(카테고리, 질문 105카테고리 중 페르소나 풀 56곳, 브랜드 overview 167건, models, runs) · 키 없음
+- `dist/` — 빌드 산출물(.gitignore 대상)
+
+### 빌드 산출물
+
+| 종류 | 경로 | 수 |
+|---|---|---|
+| 메인(진단 마법사) | `/` | 1 |
+| 결과 화면 셸(상태는 쿼리로 복원) | `/result/?s={상황}&b={예산}&c={걱정}` | 1 |
+| 상황별 SEO 랜딩 | `/situations/{slug}/` (예: `/situations/parents-birthday/`) | 13 + 목록 1 |
+| 카테고리 상세 | `/c/{key}/` (예: `/c/products-food-tea/`) | 56 + 목록 1 |
+| 브랜드 상세 | `/brand/{slug}/` (예: `/brand/osulloc/`) | 167 |
+| 질문 상세 | `/q/{slug}/` (예: `/q/food-tea-best-gift-set/`) | 313 |
+| 소개·방법론 | `/about/` | 1 |
+| 404 · sitemap · robots | `/404.html`, `/sitemap.xml`, `/robots.txt` | — |
+
+모든 페이지 고유 `<title>`·`<meta name="description">`·Open Graph(`og:title/description/image/url`)·canonical을 가지며 `noindex`는 쓰지 않습니다.
+`og:image`는 1200×630 PNG(기본 1 + 상황 13 + 카테고리 56)이며, 브랜드·질문 페이지는 해당 카테고리 이미지를 씁니다.
+
+## 3. 사용한 GenRank API v2 경로
+
+Base: `https://www.genrank.com/api/v2` · 인증 `Authorization: Bearer <GENRANK_API_KEY>`(서버/빌드 타임 전용, 브라우저에 노출 안 함) · 모두 GET
+
+| 경로 | 용도 | 스냅샷 |
+|---|---|---|
+| `GET /categories?language=ko&limit=1000` | 카테고리 622개 + `leaders`(상위 3 브랜드 id/slug/score) | `data/snapshot/categories.json` |
+| `GET /categories/{key}/questions?language=ko&limit=200` | 질문 원문·intent·status (페르소나 풀 56카테고리, active 405개) | `data/snapshot/questions/{key}.json` |
+| `GET /entities/{id}/overview?language=ko` | 브랜드 167곳: 4주 언급률/시도·언급, 카테고리 순위, 4주 추세, 주요 질문(표면별 언급), 공동 언급, 인용 출처 | `data/snapshot/overviews/{id}.json` |
+| `GET /models?language=ko` | 측정 표면 6곳·가중치 | `data/snapshot/models.json` |
+| `GET /runs?language=ko&weeks=6` | 최신 완료 주 확인(2026-12-20) | `data/snapshot/runs.json` |
+| `GET /methodology?language=ko` | 방법론 버전 표기 | `data/snapshot/methodology.json` |
+
+- **이번 작업에서 추가로 쓴 호출**: 위 overview 167건 (+ `--refresh-base` 시 카테고리·질문·모델·runs). 이미 조사 단계에서 받아 둔 `categories.json`·`questions/*.json`·`models.json`·`runs.json`은 **재사용**했습니다. 하루 한도(1,000건) 안에서 끝났고(이날 약 285건 사용), 일요일(주간 측정일)에는 스냅샷 갱신을 돌리지 마세요(일요일 한도 100건/일).
+- **갱신 주기**: GenRank 한국 지수는 매주 일요일 00:00 KST 시작 주로 확정됩니다. 주 1회(월~토) `fetch_snapshot.py --refresh-base` → `build_site.py` → 재배포. 스냅샷이 없으면 건너뛰고(재개 가능), 429는 `Retry-After`만큼 쉬고 재시도합니다.
+- API 응답은 `Cache-Control: private`이고 **CORS가 없어** 브라우저에서 직접 부를 수 없습니다 → 빌드 타임 스냅샷으로 JSON 번들(`/assets/gift-data.json`)에 넣어 정적 배포합니다.
+
+## 4. 처방 로직 (결정적·투명)
+
+1. **후보**: 수령인 7종 × 선물 카테고리 56개 (`config.PERSONAS`). 각 카테고리의 대표 브랜드는 2026-12-20 주 GenRank 한국 지수 상위 3곳.
+2. **카테고리 점수** (`dataset.py`)
+   - 상황: `focus` 우선순위 (12점에서 0.85씩 감소)
+   - 선물/상황 질문: active 질문에 ‘선물’·수령인·상황 표현이 있으면 가점
+   - 브랜드 언급률: 카테고리 1위 브랜드의 4주 언급률 × 8 (최대 2.5)
+   - 예산: “N만원 이하/대” 가격 표현이 있는 active 질문(+3.5~4.5) · 참고 가격대 겹침(+≤2) · 가성비 질문(5만원 이하 +0.6) · 예산 초과/과소 감점
+   - 걱정: 취향(taste/size 태그 −)·부담(expensive/personal −)·이미 보유(durable −, 소모품 +)·가격 판단(가격 폭 큰 품목 −)
+3. **3안**: ⑴ 정석 처방(1순위 카테고리 × 1위 브랜드) ⑵ 조합 처방(2·3순위, 예산 상한 안에서 합산) ⑶ 예산 맞춤(가격 질문이 있는 카테고리) 또는 한 수 더한 처방(4순위). 후보가 5개뿐인 수령인(아이·조카)과 3만원 이하 예산은 한 가지씩 3안으로 나눕니다.
+4. **피해야 할 선물**: 걱정 태그(취향·사이즈·내구재·고가·개인적·가격 폭)와 예산으로 고른 2~3개 + 이유(`config.CATEGORY_RISK`). 예산에 맞는 카테고리가 4개 미만이면 “조건이 좁아 후보를 넓혔습니다” 안내를 띄웁니다.
+5. **건네는 말**: 상황별 카드 문구(`config.CARD_MESSAGES`) 중 조합 해시로 결정.
+6. **공유 카드**: 결과 화면에서 HTML5 Canvas(1080×1350)로 `내 선물 처방전`을 그리고 PNG 저장.
+
+같은 입력에는 같은 처방전이, 입력(수령인·상황·예산·걱정)이 다르면 다른 처방전이 나옵니다(390조합). 결과는 URL 쿼리(`/result/?s=…&b=…&c=…`)로 복원되며, 링크를 받은 사람도 같은 처방전을 봅니다.
+
+## 5. AI 도구 활용 범위
+
+- 이 MVP의 **코드·문구 초안·디자인 요소는 AI 코딩 도구(Claude, Anthropic)의 도움으로 작성**했습니다. 공모전 개발 트랙은 “AI 코딩 도구 사용 가능”입니다.
+- **런타임에 생성형 AI를 호출하지 않습니다.** 화면의 모든 수치·질문·브랜드·순위는 GenRank.com API v2 스냅샷에서 나온 계산 결과이고, 처방 규칙은 `scripts/dataset.py`·`config.py`의 결정적 코드입니다. 지어낸 브랜드·지어낸 수치는 없습니다.
+- GenRank 데이터가 아닌 것: **참고 가격대 가이드**(`CATEGORY_GUIDE` min/max), **피해야 할 선물 이유**(`CATEGORY_RISK`), **체크리스트**, **건네는 말**, 상황 소개 문구 — 이는 서비스 기획·편집 정보이며 화면과 `/about/`에 그렇게 표시합니다.
+
+## 6. 개인정보·키 관리
+
+- API 키는 환경변수 `GENRANK_API_KEY`로만 읽습니다(볼트 주입). 저장소·`dist/`·스냅샷 어디에도 키 평문이 없습니다.
+- 로그인·결제·분석 도구·추적 없음. 선택 조건은 결과 링크에 담기고, 체크리스트·최근 처방전은 브라우저 `localStorage`에만 저장됩니다.
+
+## 7. 배포 (다음 단계)
+
+정적 사이트라 어디든 `dist/`만 올리면 됩니다. 배포 시 **사이트 도메인을 넣어 다시 빌드**하세요.
+
+```bash
+python3 scripts/build_site.py --site-url https://<배포-도메인>
+```
+
+- **Cloudflare Pages**: 빌드 명령 `python3 scripts/build_site.py --site-url "$CF_PAGES_URL"`(또는 커스텀 도메인), 출력 디렉터리 `dist`, Python 3.12. `404.html` 자동 사용, `sitemap.xml`/`robots.txt` 그대로 서빙.
+- **Vercel**: Framework “Other”, Build Command 위와 동일, Output Directory `dist`.
+- **GitHub Pages**: 저장소에 소스 커밋 후 Actions에서 빌드(또는 `dist/`를 `gh-pages`에 배포). 프로젝트 페이지는 하위 경로(`/repo/`)라 절대경로(`/assets/…`, `/c/…`)를 쓰므로 **커스텀 도메인 또는 사용자 페이지 루트**로 배포해야 깨지지 않습니다.
+- 체크: 배포 후 `/`, `/result/?s=parents-birthday&b=5-10&c=taste`, `/situations/parents-birthday/`, `/c/products-food-tea/`, `/brand/osulloc/`, `/q/food-tea-best-gift-set/`, `/sitemap.xml`, `/robots.txt`가 200인지 확인. `og:url`·`canonical`·`sitemap.xml`이 배포 도메인인지 확인.
+- 제출물 4종(개발 트랙): ① 배포 주소 ② GitHub 공개 저장소 커밋 주소 ③ 시연 영상 ④ 작품 이름·설명. 이 저장소는 API 키를 포함하지 않습니다.
+
+## 8. 알려진 한계
+
+- 가격은 GenRank 데이터에 없어 **참고 가이드**입니다(예산과의 “겹침”은 대략적 판단).
+- “피해야 할 선물”의 취향·부담·중복·가격 위험 태그는 서비스의 편집 판단입니다.
+- 브랜드 overview에서 상위 3곳만 스냅샷에 담으므로, 질문 페이지의 브랜드별 언급은 해당 카테고리 상위 3곳에 한정됩니다(전체 답변은 GenRank 질문 페이지 링크로 안내).
+- 브랜드/제품명에 SKU(예: “오설록 티 베리에이션 30 선물세트”)가 섞여 있는 것은 GenRank 지수의 원래 표기 그대로입니다.
+- `dist/`는 빌드 산출물이라 저장소에서 제외했습니다(배포 시 빌드 명령 또는 별도 아티팩트로 생성).
