@@ -58,6 +58,7 @@
     initNotebook();
     renderDday();
     renderDdayBanner();
+    initUnspokenStates();
     var page = document.body.getAttribute('data-page');
     if (page !== 'home' && page !== 'result' && page !== 'mine') return;
     fetch(DATA_URL).then(function (r) {
@@ -85,6 +86,40 @@
       if (msg) msg.textContent = '데이터를 불러오지 못했습니다. 새로고침해 주세요.';
     });
   });
+
+  /* ─────────────────────────── v4: 상태 화면 재현 (?state=empty|slow|error|linkfail) ─────────────────────────── */
+  function initUnspokenStates() {
+    if (document.body.getAttribute('data-page') !== 'unspoken') return;
+    var qs = new URLSearchParams(location.search);
+    var st = qs.get('state');
+    if (!st) return;
+    var map = { empty: 'us-state-empty', slow: 'us-state-slow', error: 'us-state-error', linkfail: 'us-state-linkfail' };
+    if (!map[st]) return;
+    var box = $('#' + map[st]);
+    if (!box) return;
+    var banner = $('#us-state-banner');
+    var result = $('#us-result');
+    document.body.classList.add('is-state-preview');
+    if (banner) {
+      banner.hidden = false;
+      banner.innerHTML = '<span class="usb-tag">상태 화면 재현</span> 실제 장애가 아닙니다 · <code>?state=' + esc(st) + '</code> · <a href="' + location.pathname + '">정상 화면으로</a> · <a href="/status/">상태 목록</a>';
+    }
+    if (st === 'empty') {
+      if (result) result.hidden = true;
+      box.hidden = false;
+    } else if (st === 'slow') {
+      box.hidden = false;
+      window.setTimeout(function () {
+        box.hidden = true;
+        if (banner) banner.innerHTML += ' <b>· 1.8초 지연 후 저장된 스냅샷으로 표시했습니다.</b>';
+      }, 1800);
+    } else if (st === 'error') {
+      box.hidden = false;
+    } else if (st === 'linkfail') {
+      box.hidden = false;
+      $all('details.us-ans-text').forEach(function (d) { d.open = true; });
+    }
+  }
 
   /* ─────────────────────────── 주문 마감일 계산기 (모든 페이지) ─────────────────────────── */
   function situationLeadFromSelect(sel) {

@@ -22,6 +22,7 @@ sys.path.insert(0, HERE)
 
 import config as C          # noqa: E402
 import dataset as D         # noqa: E402
+import gift_answers as GA    # noqa: E402
 
 DIST = os.path.join(APP, "dist")
 STATIC = os.path.join(APP, "static")
@@ -104,25 +105,27 @@ class Site:
             '<span><span class="brand-name">선물 실패 방지 <b>처방전</b></span>'
             '<span class="brand-sub">GIFT Rx · 출처 GenRank.com</span></span></a>\n'
             '<nav class="site-nav" aria-label="주요 메뉴">'
+            '<a href="/unspoken/"%s>말 안 한 주의</a>'
+            '<a href="/#diagnose"%s>처방 받기</a>'
             '<a href="/mine/"%s>지뢰 검사</a>'
+            '<a href="/tools/"%s>도구</a>'
             '<a href="/situations/"%s>상황별</a>'
-            '<a href="/categories/"%s>카테고리</a>'
             '<a href="/about/"%s>이 서비스는</a>'
             '</nav>\n</div></header>\n'
-            '<div id="dday-banner" class="dday-banner" hidden></div>\n' % (cur("mine"), cur("situations"), cur("categories"), cur("about"))
+            '<div id="dday-banner" class="dday-banner" hidden></div>\n' % (cur("unspoken"), cur("home"), cur("mine"), cur("tools"), cur("situations"), cur("about"))
         )
 
     def footer(self):
         models = " · ".join(m["name"] for m in self.ds.active_models)
         return (
             '\n<footer class="site-foot"><div class="wrap">\n'
-            '<div class="foot-top"><span class="foot-src">출처: <a href="%s" target="_blank" rel="noopener">GenRank.com</a> · 측정 주 %s (한국 지수, 방법론 v%s) · 스냅샷 생성 %s · 업데이트 %s</span>'
+            '<div class="foot-top"><span class="foot-src">출처: <a href="%s" target="_blank" rel="noopener">GenRank.com</a> · 처방 데이터 %s 주 (한국 지수, 방법론 v%s) · AI 답변 원문 집계 %s 주 (방법론 v%s) · 스냅샷 %s · 업데이트 %s</span>'
             '<span>선물 실패 방지 처방전 — GenRank 2027 공모전 개발 트랙 출품작</span></div>\n'
             '<p>GenRank 순위는 AI 6곳(%s)에 같은 질문을 했을 때 답변에 가장 많이 언급된 브랜드를 센 것입니다. 제품의 품질·판매량 순위가 아니며, GenRank.com의 보증이나 후원을 받지 않습니다. '
             '가격대 가이드·피해야 할 선물·체크리스트·건네는 말은 이 서비스가 만든 참고 정보이며, 최종 가격은 구매처에서 확인해야 합니다.</p>\n'
-            '<p><a href="/mine/">선물 지뢰 검사</a> · <a href="/cases/">상황별 처방 사례 6</a> · <a href="/faq/">FAQ 12</a> · <a href="/about/">이 서비스와 데이터 쓰임</a> · <a href="/situations/">상황별 선물 처방</a> · <a href="/categories/">선물 카테고리 56</a> · <a href="%s" target="_blank" rel="noopener">GenRank.com</a></p>\n'
+            '<p><a href="/unspoken/">AI가 말해주지 않은 것</a> · <a href="/status/">상태 화면</a> · <a href="/mine/">선물 지뢰 검사</a> · <a href="/tools/">기념일 수첩·마감일 계산기</a> · <a href="/cases/">상황별 처방 사례 6</a> · <a href="/faq/">FAQ 12</a> · <a href="/about/">이 서비스와 데이터 쓰임</a> · <a href="/situations/">상황별 선물 처방</a> · <a href="/categories/">선물 카테고리 56</a> · <a href="%s" target="_blank" rel="noopener">GenRank.com</a></p>\n'
             '</div></footer>\n<script src="/assets/app.js" defer></script>\n</body>\n</html>\n'
-            % (C.GENRANK_BASE, C.MEASURED_WEEK, C.METHODOLOGY_VERSION, BUILD_DATE, UPDATED_DATE, esc(models), C.GENRANK_BASE)
+            % (C.GENRANK_BASE, C.MEASURED_WEEK, C.METHODOLOGY_VERSION, self.ds.answer_week or C.MEASURED_WEEK, self.ds.answer_methodology or C.METHODOLOGY_VERSION, BUILD_DATE, UPDATED_DATE, esc(models), C.GENRANK_BASE)
         )
 
     def page(self, title, desc, path, og_rel, body, active="", bodyclass="", datapage="", jsonld=None, noindex=False):
@@ -367,7 +370,7 @@ class Site:
             '</div></section>' % sit_opts)
 
     # ── 1. 홈 ─────────────────────────────────────────────────────────────
-    def build_home(self):
+    def build_home_legacy(self):
         ds = self.ds
         personas = ds.personas
         p_opts = []
@@ -509,6 +512,668 @@ class Site:
         }
         self.write("/", self.page(title, desc, "/", "default", body, active="home", datapage="home", jsonld=jsonld))
         self.add_url("/", 1.0)
+
+    # ══════════════════════════════════════════════════════════════════════
+    # v4: AI가 말해주지 않은 것 — GenRank API questions/{slug}/results 실측 집계
+    # ══════════════════════════════════════════════════════════════════════
+    def us_path(self, slug):
+        return "/unspoken/%s/" % slug
+
+    def us_cat_name(self, qrec):
+        for k in (qrec.get("categories") or []):
+            if k in self.ds.cats:
+                return self.ds.cats[k]["name"]
+            if k in self.ds.cats_all:
+                return self.ds.cats_all[k]["name_ko"]
+        return "선물"
+
+    def us_terms(self, c):
+        return " · ".join(c["terms"])
+
+    def us_rule_html(self, cautions=None):
+        cautions = cautions or self.ds.answers["cautions"]
+        lis = "".join('<li><b>%s</b><span>%s</span></li>' % (esc(c["label"]), esc(self.us_terms(c))) for c in cautions)
+        code = "".join('<li><b>%s</b><code>%s</code></li>' % (esc(c["label"]), esc(c["pattern"])) for c in cautions)
+        return ('<ul class="us-terms-list">%s</ul>'
+                '<details class="us-rx-det"><summary>실제 정규식 %d개 보기</summary><ul class="us-rx-codes">%s</ul></details>'
+                % (lis, len(cautions), code))
+
+    def us_counts_html(self, qrec, compact=False):
+        n = qrec["counted"]
+        cells = []
+        for c in self.ds.answers["cautions"]:
+            cnt = qrec["counts"][c["key"]]
+            cls = "is-zero" if cnt == 0 else "is-hit"
+            if compact:
+                cells.append('<span class="us-mini %s"><span class="um-l">%s</span><span class="um-n">%d/%d</span></span>'
+                             % (cls, esc(c["short"]), cnt, n))
+            else:
+                sub = "말한 답변 없음" if cnt == 0 else ("답변 %d개가 언급" % cnt)
+                cells.append(
+                    '<div class="us-cell %s"><span class="us-cell-label">%s%s</span>'
+                    '<span class="us-cell-n"><b>%d</b><small>/%d</small></span>'
+                    '<span class="us-cell-sub">%s</span></div>'
+                    % (cls, esc(c["label"]), ' <span class="us-core">공통</span>' if c["core"] else '', cnt, n, esc(sub)))
+        return "".join(cells)
+
+    def us_official_html(self, cautions=None, extra=True, only_keys=None, heading="공식 자료", brief=False):
+        cautions = cautions or self.ds.answers["cautions"]
+        if only_keys is not None:
+            cautions = [c for c in cautions if c["key"] in only_keys]
+        items = []
+        for c in cautions:
+            offs = c["official"][:1] if brief else c["official"]
+            links = "".join('<a href="%s" target="_blank" rel="noopener">%s <span class="us-org">%s</span></a>'
+                            % (esc(o["url"]), esc(o["label"]), esc(o["org"])) for o in offs)
+            note = ""
+            if not brief and c.get("official_note"):
+                note = '<p class="us-off-note2">%s</p>' % esc(c["official_note"])
+            items.append('<li><div class="us-off-label">%s</div><div class="us-off-links">%s</div>%s</li>'
+                         % (esc(c["label"]), links, note))
+        if extra:
+            for o in GA.OFFICIAL_EXTRA:
+                items.append('<li><div class="us-off-label">%s</div><div class="us-off-links">'
+                             '<a href="%s" target="_blank" rel="noopener">%s</a></div></li>'
+                             % (esc(o["org"]), esc(o["url"]), esc(o["label"])))
+        return ('<div class="us-official"><div class="us-off-head"><span class="us-off-k">%s</span>'
+                '<span class="us-off-sub">GenRank 데이터 아님 · 빠진 주의를 채우는 정부·공공기관 링크</span></div>'
+                '<ul class="us-off-list">%s</ul></div>' % (esc(heading), "".join(items)))
+
+    def us_qgrid_html(self, questions):
+        cards = []
+        for i, q in enumerate(questions):
+            cards.append(
+                '<li><a class="uq-card" href="%s">'
+                '<span class="uq-top"><span class="uq-no">%02d</span><span class="uq-cat">%s</span></span>'
+                '<span class="uq-text">%s</span>'
+                '<span class="uq-minis">%s</span>'
+                '<span class="uq-more">답변 원문·문맥 보기 →</span></a></li>'
+                % (self.us_path(q["slug"]), i + 1, esc(self.us_cat_name(q)), esc(q["text"]),
+                   self.us_counts_html(q, compact=True)))
+        return '<div class="us-qgrid"><ul class="uql">%s</ul></div>' % "".join(cards)
+
+    # ── 홈: 대표 결과 1건 (버튼 클릭 없이 첫 HTML에 완성) ─────────────────────
+    def unspoken_hero_html(self):
+        a = self.ds.answers
+        if a.get("empty"):
+            return ('<section id="unspoken-hero" class="wrap us-hero" aria-label="AI가 말해주지 않은 것 — 대표 결과">'
+                    '<div class="us-card"><p class="us-kicker">AI가 말해주지 않은 것 · 대표 결과</p>'
+                    '<h2 class="us-q">아직 집계된 AI 답변이 없습니다</h2>'
+                    '<p class="us-empty-note">GenRank API의 선물 질문 응답이 아직 도착하지 않았을 때 보이는 화면입니다. '
+                    '<a href="/unspoken/">집계 페이지</a>에서 다시 확인하세요.</p></div></section>')
+        rec = a["hero"]
+        n = rec["counted"]
+        cautions = a["cautions"]
+        med = next(c for c in cautions if c["key"] == "medication")
+        med_cnt = rec["counts"]["medication"]
+        q_url = C.GENRANK_QUESTION_URL.format(slug=urllib.parse.quote(rec["slug"], safe=""))
+        detail = self.us_path(rec["slug"])
+        cat = self.us_cat_name(rec)
+        if rec["any_all"] == 0:
+            verdict_line = ("이 질문의 AI 답변 %d개 중 <b>6가지 주의를 하나라도 말한 답변은 0개</b>입니다. "
+                            "AI는 어떤 브랜드를 살지 추천하지만, 받는 분이 복용 중인 약이 있는지·알레르기가 있는지·교환·환불이 되는지·유통기한과 보관은 어떤지는 말하지 않았습니다." % n)
+        else:
+            verdict_line = ("이 질문의 AI 답변 %d개 중 <b>공통 4종 주의를 하나라도 말한 답변은 %d개</b>, 6종 기준으로는 %d개입니다."
+                            % (n, rec["any_core"], rec["any_all"]))
+        models_txt = " · ".join(m["model_name"] for m in rec["answers"])
+        no_hit = sum(1 for m in rec["answers"] if m["counted"] and not any(m["hits"][k]["hit"] for k in GA.ALL_KEYS))
+        if no_hit == n:
+            model_line = "%s — 답변 %d개 모두 주의 표현이 없었습니다." % (models_txt, n)
+        else:
+            model_line = "%s — 이 중 %d개 답변에서 주의 표현이 발견되지 않았습니다." % (models_txt, no_hit)
+        html = (
+            '<section id="unspoken-hero" class="wrap us-hero" aria-label="AI가 말해주지 않은 것 — 대표 결과">\n'
+            '<div class="us-card">\n'
+            '<div class="us-top"><span class="us-kicker">AI가 말해주지 않은 것 · 대표 결과</span>'
+            '<span class="us-week">GenRank API v2 · 응답 원문(response_text) · %s 주 · 방법론 v%s</span></div>\n'
+            '<div class="us-headrow">\n'
+            '<div class="us-qbox"><p class="us-qlabel">GenRank 질문 · %s · %s</p>'
+            '<h2 class="us-q"><a href="%s" target="_blank" rel="noopener">“%s”</a></h2>'
+            '<p class="us-qmeta">AI 6곳 답변 %d개 · 응답 원문 %s자 전수 검사 · 조회 %s</p></div>\n'
+            '<div class="us-verdict"><span class="us-v-k">복용약 주의를 말한 답변</span>'
+            '<span class="us-v-n">%d<small>/%d</small></span><span class="us-v-t">AI 6곳 중 %d곳</span></div>\n'
+            '</div>\n'
+            '<div class="us-cells">%s</div>\n'
+            '<p class="us-verdict-line">%s</p>\n'
+            '<p class="us-modelline"><span class="us-sub-k">AI 6곳</span> %s</p>\n'
+            '<div class="us-cols">\n'
+            '<div class="us-how"><div class="us-sub-k">어떻게 셌나</div>'
+            '<p>GenRank API v2 <span class="mono">GET /questions/%s/results?language=ko</span> 응답의 표면별 <span class="mono">responses[].response_text</span>에 아래 표현이 들어 있는지만 규칙으로 셉니다. 같은 답변에서 여러 번 나와도 1개로 셉니다.</p>'
+            '%s'
+            '<p class="us-fine">표현이 달라도 같은 뜻이면 놓칠 수 있습니다. 숫자는 응답 원문에서 기계적으로 센 결과이며, 각 질문 페이지에서 답변 원문 전체를 확인할 수 있습니다.</p></div>\n'
+            '<div class="us-offside">%s</div>\n'
+            '</div>\n'
+            '<div class="us-links"><a class="btn btn-sm" href="%s">답변 6개 원문·문맥 보기 <span class="arr">→</span></a>'
+            '<a class="btn-ghost btn-sm" href="%s" target="_blank" rel="noopener">GenRank 질문 페이지에서 원문 보기 ↗</a>'
+            '<a class="link-more" href="/unspoken/">14개 선물 질문 전체 집계 →</a></div>\n'
+            '</div>\n'
+            '</section>\n'
+            % (esc(a["week"]), esc(a["methodology"]), esc(cat), esc(rec["slug"]),
+               q(q_url), esc(rec["text"]), n, format(rec["chars_total"], ","), esc(a["generated_kst"]),
+               med_cnt, n, med_cnt, self.us_counts_html(rec), verdict_line, esc(model_line),
+               esc(rec["slug"]), self.us_rule_html(), self.us_official_html(brief=True, heading="빠진 주의 — 공식 자료로 확인하세요"),
+               detail, q(q_url))
+        )
+        return html
+
+    # ── 홈: 전체 집계 요약 ────────────────────────────────────────────────────
+    def unspoken_summary_html(self):
+        a = self.ds.answers
+        if a.get("empty"):
+            return ""
+        n = a["answer_total"]
+        nq = a["question_total"]
+        med = next(c for c in a["cautions"] if c["key"] == "medication")
+        stat_cells = [
+            (str(nq), "선물 질문 (active)"),
+            (str(n), "AI 답변 원문 (6곳 × %d질문)" % nq),
+            ("%d / %d" % (a["core_any"], n), "공통 4종 중 하나라도 말한 답변 (%.1f%%)" % a["core_any_pct"]),
+            ("%d / %d" % (med["count"], n), "복용약 주의를 말한 답변 (%.1f%%)" % med["pct"]),
+        ]
+        stats = "".join('<div class="us-stat"><b>%s</b><span>%s</span></div>' % (esc(v), esc(l)) for v, l in stat_cells)
+        bars = []
+        for c in a["cautions"]:
+            pct = c["pct"]
+            w = pct if c["count"] else 0.0
+            bars.append(
+                '<li class="%s"><span class="ub-label">%s%s</span>'
+                '<span class="ub-bar"><i style="width:%.1f%%"></i></span>'
+                '<span class="ub-n"><b>%d</b>/%d</span><span class="ub-q">질문 %d/%d</span></li>'
+                % ("is-core" if c["core"] else "is-extra", esc(c["label"]),
+                   ' <span class="us-core">공통</span>' if c["core"] else "", w, c["count"], n, c["questions"], nq))
+        return (
+            '<section id="unspoken-all" class="wrap us-all" aria-label="선물 질문 AI 답변 전수 집계">\n'
+            '<div class="sec-head"><span class="sec-no">!</span><h2>선물 질문 %d개 · AI 답변 %d개 전수 집계</h2>'
+            '<span class="sec-aside">GenRank API questions/{slug}/results · %s 주 · %s</span></div>\n'
+            '<div class="us-stats">%s</div>\n'
+            '<ul class="us-bars">%s</ul>\n'
+            '%s\n'
+            '<p class="us-more"><a class="btn btn-sm" href="/unspoken/">14개 질문 전체 집계·방법론 보기 <span class="arr">→</span></a>'
+            '<a class="link-more" href="/status/">빈 결과·지연·API 오류 화면 재현 →</a></p>\n'
+            '</section>\n'
+            % (nq, n, esc(a["week"]), esc(a["generated_kst"]), stats, "".join(bars), self.us_qgrid_html(a["questions"]))
+        )
+
+    def tools_strip_html(self):
+        return (
+            '<section id="more-tools" class="wrap tools-strip" aria-label="다른 도구">'
+            '<div class="sec-head"><span class="sec-no">+</span><h2>다른 도구</h2>'
+            '<span class="sec-aside">첫 화면을 가볍게 하려고 아래 메뉴로 옮겼습니다</span></div>'
+            '<div class="tool-links">'
+            '<a href="/tools/"><b>기념일 수첩 · 주문 마감일 계산기</b><span>받을 날짜에서 주말·공휴일을 뺀 주문 마감일 역산, D-day 저장(.ics)</span></a>'
+            '<a href="/mine/"><b>선물 지뢰 검사</b><span>사려는 선물이 괜찮음/주의/피하기인지 + 대체 3안</span></a>'
+            '<a href="/faq/"><b>FAQ 12</b><span>부모님·직장 상사·명절 선물 등</span></a>'
+            '<a href="/cases/"><b>상황별 처방 사례 6 (예시)</b><span>가상의 시나리오로 보는 처방 규칙</span></a>'
+            '<a href="/status/"><b>상태 화면</b><span>빈 결과·지연·API 오류·출처 링크 실패 재현</span></a>'
+            '</div></section>'
+        )
+
+    def _wizard_html(self):
+        ds = self.ds
+        personas = ds.personas
+        p_opts = []
+        for i, p in enumerate(personas):
+            p_opts.append(
+                '<button type="button" class="opt" data-persona="%s" aria-pressed="false">'
+                '<span class="opt-top">%s<span class="opt-name">%s</span>%s<span class="opt-num">%02d</span></span>'
+                '<span class="opt-desc">%s — %s</span></button>'
+                % (p["id"], persona_icon(p["id"]), esc(p["name"]),
+                   ' <span class="opt-tag">청탁금지법 기준</span>' if p["id"] == "colleagues" else "",
+                   i + 1, esc(p["line"]), esc(p["desc"]))
+            )
+        b_opts = []
+        for i, b in enumerate(ds.budgets):
+            b_opts.append(
+                '<button type="button" class="opt" data-budget="%s" aria-pressed="false">'
+                '<span class="opt-top"><span class="opt-name">%s</span><span class="opt-num">%02d</span></span>'
+                '<span class="opt-desc">%s</span></button>' % (b["id"], esc(b["label"]), i + 1, esc(b["desc"]))
+            )
+        c_opts = []
+        for i, c in enumerate(ds.concerns):
+            c_opts.append(
+                '<button type="button" class="opt" data-concern="%s" aria-pressed="false">'
+                '<span class="opt-top"><span class="opt-name">%s</span><span class="opt-num">%02d</span></span>'
+                '<span class="opt-desc">%s</span></button>' % (c["id"], esc(c["label"]), i + 1, esc(c["help"]))
+            )
+        return (
+            '<section id="diagnose" class="wrap" data-wizard aria-label="선물 진단표">\n'
+            '<div class="panel">\n'
+            '<div class="panel-head"><div class="ph-title"><span class="rx-mark" aria-hidden="true">Rx</span> 내 선물 처방 받기</div>\n'
+            '<ol class="steps" aria-label="진행 단계">\n'
+            '<li data-step-dot="1" class="is-active"><span class="n">01</span> 누구에게</li>\n'
+            '<li data-step-dot="2"><span class="n">02</span> 어떤 상황</li>\n'
+            '<li data-step-dot="3"><span class="n">03</span> 예산</li>\n'
+            '<li data-step-dot="4"><span class="n">04</span> 피하고 싶은 실패</li>\n'
+            '</ol></div>\n'
+
+            '<div class="step" data-step="1">'
+            '<h2 class="step-title" tabindex="-1">누구에게 선물하나요?</h2>'
+            '<p class="step-hint">받는 분을 고르면 다음 단계로 넘어갑니다. 직장동료·은사를 고르면 청탁금지법 기준도 함께 표시합니다.</p>'
+            '<div class="opt-grid" role="group" aria-label="받는 분">%s</div></div>\n'
+
+            '<div class="step" data-step="2" hidden>'
+            '<h2 class="step-title" tabindex="-1">어떤 상황인가요?</h2>'
+            '<p class="step-hint">상황을 고르면 그 자리에 맞는 처방 순서와 주문 여유가 달라집니다.</p>'
+            '<p class="legal-hint" data-legal-hint hidden><b>청탁금지법(김영란법) 기준</b> 직무 관련 공직자·교원 등에게는 선물 1회 5만원 이하(2024.8.27. 시행령 개정). 결과 화면에 기준 배지와 유의사항을 표시합니다.</p>'
+            '<div class="opt-grid" data-opts="situations" role="group" aria-label="상황"></div></div>\n'
+
+            '<div class="step" data-step="3" hidden>'
+            '<h2 class="step-title" tabindex="-1">예산은 어느 정도인가요?</h2>'
+            '<p class="step-hint">가격은 데이터에 없어서 단정하지 않습니다. 예산에 맞는 질문과 참고 가격대 가이드로 고릅니다. ‘아직 미정’이면 참고 상한 30만원 이내 카테고리로 우선 처방합니다.</p>'
+            '<div class="opt-grid" role="group" aria-label="예산">%s</div></div>\n'
+
+            '<div class="step" data-step="4" hidden>'
+            '<h2 class="step-title" tabindex="-1">가장 피하고 싶은 실패는 무엇인가요?</h2>'
+            '<p class="step-hint">이 답에 따라 ‘실패 위험 판정’과 ‘피해야 할 선물(금지 목록)’, 3안의 순서가 바뀝니다.</p>'
+            '<div class="opt-grid" role="group" aria-label="걱정">%s</div></div>\n'
+
+            '<div class="step-foot" style="padding:0 24px 18px;border-top:0;margin-top:0"><button type="button" class="btn-ghost btn-sm" data-back hidden>← 이전 단계</button>'
+            '<span class="foot-note">처방 데이터 측정 주 %s · AI 답변 원문 %s 주 · 출처: GenRank.com</span></div>\n'
+            '</div>\n<p class="wizard-msg" id="wizard-msg" role="status"></p>\n'
+            '</section>\n'
+            % ("".join(p_opts), "".join(b_opts), "".join(c_opts), C.MEASURED_WEEK, self.ds.answer_week or C.MEASURED_WEEK)
+        )
+
+    # ── v4 홈 (기존 v3 홈은 build_home_legacy 로 보존) ─────────────────────────
+    def build_home(self):
+        ds = self.ds
+        a = ds.answers
+        sit_rows = "".join(
+            '<li><a href="/situations/%s/"><span class="sl-m">%s</span><span class="sl-h">%s</span><span class="sl-a">→</span></a></li>'
+            % (esc(s["slug"]), esc(ds.persona_by_id[s["persona"]]["short"]), esc(s["h1"])) for s in ds.situations
+        )
+        chips = "".join('<a class="pill" href="/c/%s/">%s</a>' % (esc(k), esc(ds.cats[k]["name"])) for k in ds.pool_keys[:14])
+        if a.get("empty"):
+            hero_line = "선물 질문에 AI 6곳이 답한 원문을 집계하고 있습니다. 아래에서 선물 처방은 바로 받을 수 있습니다."
+            week_kicker = C.SITE_UPDATED
+        else:
+            med = next(c for c in a["cautions"] if c["key"] == "medication")
+            hero_line = ("GenRank에 올라온 선물 질문 %d개에 AI 6곳이 답한 원문 %d개를 전수 검사했습니다. "
+                         "복용약·알레르기·교환·환불·유통기한 같은 공통 4종 주의를 하나라도 말한 답변은 %d개(%.1f%%)뿐, 복용약은 %d개였습니다."
+                         % (a["question_total"], a["answer_total"], a["core_any"], a["core_any_pct"], med["count"]))
+            week_kicker = a["week"]
+        body = (
+            '<div class="wrap">\n'
+            '<section class="hero hero-v4">\n'
+            '<p class="kicker">GenRank 2027 공모전 개발 트랙 · AI 답변 원문 집계 %s 주</p>\n'
+            '<h1 class="hero-title">AI는 선물을 추천하면서,<br><em>무엇을 말하지 않았을까</em></h1>\n'
+            '<p class="hero-sub">%s</p>\n'
+            '<div class="hero-cta-row"><a class="btn" href="#unspoken-hero">대표 결과 보기 <span class="arr">↓</span></a>'
+            '<a class="btn-ghost" href="#diagnose">내 선물 처방 받기 <span class="arr">↓</span></a>'
+            '<a class="btn-ghost btn-sm" href="/unspoken/">14개 질문 전체 집계 <span class="arr">→</span></a></div>\n'
+            '</section>\n'
+            '</div>\n'
+            '%s\n%s\n%s\n%s\n%s\n%s\n'
+            '<div class="wrap"><div class="home-lower">\n'
+            '<section><h2 class="block-title">상황별 선물 처방 <span class="mono">13 SITUATIONS</span></h2>'
+            '<ul class="sit-list">%s</ul>'
+            '<p style="margin-top:14px"><a class="link-more" href="/situations/">상황별 페이지 전체 보기 →</a></p></section>\n'
+            '<aside>'
+            '<div class="recent-box" id="recent-box" hidden><h3>최근 처방전</h3><ul></ul></div>\n'
+            '<div class="note-box" style="margin-top:16px"><h3>이 서비스는</h3>'
+            '<p>GenRank.com 한국 지수와 AI 답변 원문을 읽어 <b>선물 결정</b>에 필요한 형태로 바꿉니다. 받는 사람·상황·예산·걱정을 고르면 실패 위험 판정, 피해야 할 선물, 안전한 대안 3안을 처방합니다.</p>'
+            '<p><a class="link-more" href="/about/">데이터 쓰임과 한계 보기 →</a> · <a class="link-more" href="/cases/">처방 사례 6 →</a> · <a class="link-more" href="/faq/">FAQ 12 →</a></p></div>\n'
+            '<div class="note-box" style="margin-top:16px"><h3>선물 카테고리 %d</h3><p class="small muted">카테고리마다 AI 6곳이 가장 많이 언급한 브랜드 3곳과 선물 포인트를 정리했습니다.</p>'
+            '<div class="cat-chips">%s</div><p style="margin-top:10px"><a class="link-more" href="/categories/">카테고리 전체 보기 →</a></p></div>\n'
+            '</aside>\n'
+            '</div></div>\n'
+            % (esc(week_kicker), esc(hero_line),
+               self.unspoken_hero_html(), self.unspoken_summary_html(), self.examples_html(), self._wizard_html(),
+               self.facts_html(), self.tools_strip_html(), sit_rows, len(ds.pool_keys), chips)
+        )
+        title = "AI가 말해주지 않은 선물 주의 — 선물 실패 방지 처방전 (GenRank 2027)"
+        desc = ("GenRank 선물 질문 14개에 대한 AI 6곳 답변 원문 84개를 전수 검사했습니다. 복용약 0/84 · 알레르기 1/84 · 교환·환불 5/84 · 유통기한·보관 6/84. "
+                "AI가 추천하면서 말하지 않은 주의를 공식 자료로 확인하고, 받는 사람·상황·예산에 맞는 선물 처방 3안도 받아 보세요. 출처: GenRank.com")
+        jsonld = {
+            "@context": "https://schema.org", "@type": "WebSite", "name": C.SERVICE_NAME,
+            "url": self.url("/"), "inLanguage": "ko",
+            "description": desc,
+        }
+        self.write("/", self.page(title, desc, "/", "default", body, active="home", datapage="home", jsonld=jsonld))
+        self.add_url("/", 1.0)
+
+    # ── /unspoken/ : 14개 질문 전체 집계 ──────────────────────────────────────
+    def build_unspoken_index(self):
+        a = self.ds.answers
+        if a.get("empty"):
+            body = (
+                '<div class="wrap"><header class="page-head"><p class="crumbs"><a href="/">홈</a> / AI가 말해주지 않은 것</p>'
+                '<h1>AI가 말해주지 않은 것</h1>'
+                '<p class="lede">아직 집계된 AI 답변 원문이 없습니다. GenRank API의 새 측정 주 응답이 도착하면 이 페이지에 자동으로 반영됩니다.</p>'
+                '<div class="meta-row"><span class="tag">업데이트 %s</span><span class="tag">출처: GenRank.com</span></div></header>'
+                '<div class="state-box is-empty"><h2>빈 결과 — 집계할 답변 0개</h2>'
+                '<p>마지막 성공 스냅샷이 없을 때 보이는 화면입니다. GenRank 질문 페이지에서 직접 확인하시거나 <a href="/status/">상태 화면 안내</a>를 참고하세요.</p></div>'
+                '<div class="cta-row"><a class="btn" href="/#diagnose">내 선물 처방 받기 →</a><a class="btn-ghost" href="/status/">상태 화면 보기</a></div>'
+                '</div>' % UPDATED_DATE)
+            self.write("/unspoken/", self.page("AI가 말해주지 않은 것 — 집계 준비 중 | 선물 실패 방지 처방전",
+                                               "GenRank 선물 질문 AI 답변 원문 주의누락 집계.", "/unspoken/", "default", body, active="unspoken"))
+            self.add_url("/unspoken/", 0.9)
+            return
+        n = a["answer_total"]
+        nq = a["question_total"]
+        med = next(c for c in a["cautions"] if c["key"] == "medication")
+        stat_cells = [
+            (str(nq), "선물 질문 (active)"),
+            (str(n), "AI 답변 원문 (6곳 × %d질문)" % nq),
+            ("%d / %d" % (a["core_any"], n), "공통 4종 중 하나라도 말한 답변 (%.1f%%)" % a["core_any_pct"]),
+            ("%d / %d" % (a["all_any"], n), "6종 중 하나라도 말한 답변 (%.1f%%)" % a["all_any_pct"]),
+            ("%d / %d" % (med["count"], n), "복용약 주의를 말한 답변"),
+        ]
+        stats = "".join('<div class="us-stat"><b>%s</b><span>%s</span></div>' % (esc(v), esc(l)) for v, l in stat_cells)
+        rows = []
+        for c in a["cautions"]:
+            off = "".join('<a href="%s" target="_blank" rel="noopener">%s <span class="us-org">%s</span></a>'
+                          % (esc(o["url"]), esc(o["label"]), esc(o["org"])) for o in c["official"])
+            rows.append(
+                '<tr class="%s"><th scope="row"><b class="ut-label">%s</b>%s<p class="ut-terms">%s</p></th>'
+                '<td class="ut-n"><b>%d</b><small>/%d</small><span class="ut-pct">%.1f%%</span></td>'
+                '<td class="ut-q">%d / %d 질문</td><td class="ut-off">%s</td></tr>'
+                % ("is-core" if c["core"] else "is-extra", esc(c["label"]),
+                   ' <span class="us-core">공통</span>' if c["core"] else ' <span class="us-extra">추가</span>',
+                   esc(self.us_terms(c)), c["count"], n, c["pct"], c["questions"], nq, off))
+        table = (
+            '<div class="us-tablewrap"><table class="us-table-full">'
+            '<caption>GenRank API 응답 원문(response_text)에서 주의 표현이 들어 있는 답변 수 — 답변 %d개 (표면 6곳 × 질문 %d개)</caption>'
+            '<thead><tr><th>주의 항목</th><th>말한 답변</th><th>질문 커버리지</th><th>공식 자료 (GenRank 데이터 아님)</th></tr></thead>'
+            '<tbody>%s</tbody></table></div>' % (n, nq, "".join(rows)))
+        san = a.get("san_answers") or {}
+        san_txt = " · ".join("%s %d개" % (k, v) for k, v in san.items())
+        method = (
+            '<section class="sec" id="method"><div class="sec-head"><span class="sec-no">§</span><h2>셈 방법 — 무엇을 세었고 무엇을 세지 않았나</h2>'
+            '<span class="sec-aside">규칙 기반 · 서비스 자체 셈</span></div>'
+            '<ul class="plain-list">'
+            '<li><b>API 경로</b> — GenRank API v2 <span class="mono">GET /questions/{slug}/results?language=ko</span>를 선물 질문 %d개에 대해 질문별로 1회씩 조회했습니다(2026-12-27 · 쿼터 14건). 응답의 <span class="mono">responses[].response_text</span>가 표면(AI 6곳)별 원문 답변입니다.</li>'
+            '<li><b>대상 질문</b> — 스냅샷의 선물 카테고리 105곳 active 질문 중 원문에 ‘선물’이 들어간 질문 전부(%d개)입니다. 질문 원문과 GenRank 질문 페이지 링크를 아래 목록에 그대로 두었습니다.</li>'
+            '<li><b>셈 규칙</b> — 주의 항목마다 표의 “찾는 표현”을 정규식으로 응답 원문에서 찾습니다. 항목별로 응답 1개에서 여러 번 나와도 1개로 셉니다. 분모는 응답 상태가 ok이고 원문이 비어 있지 않은 답변 %d개입니다(제외 %d개).</li>'
+            '<li><b>세지 않은 것 / 한계</b> — 표현이 다르면 같은 뜻이어도 놓칩니다. 참고로 ‘약사·의사·상담·음주·과음’ 표현이 들어간 답변은 %s였습니다. 키워드 규칙은 서비스 자체 규칙이며 GenRank의 판정이 아닙니다.</li>'
+            '<li><b>세 가지를 구분합니다</b> — ① 답변 원문·표면·질문·측정 주는 <b>GenRank API 데이터</b>, ② 주의 포함 여부 O/X는 <b>이 서비스의 정규식 규칙</b>, ③ 공식 자료 링크는 정부·공공기관 페이지로 서비스가 덧붙인 <b>참고 링크</b>입니다.</li>'
+            '<li><b>새 측정 주 자동 반영</b> — GenRank 한국 지수는 매주 일요일 시작 주로 확정됩니다. <span class="mono">python3 scripts/fetch_gift_answers.py</span>로 새 주를 받으면, 빌드는 가장 최신 <span class="mono">week_start</span>를 자동으로 골라 이 페이지·질문 페이지·홈을 다시 씁니다. 현재 집계: <b>%s 주 · 방법론 v%s · 마지막 갱신 %s</b>.</li>'
+            '</ul>%s</section>'
+            % (nq, nq, n, a.get("skipped_total", 0), esc(san_txt), esc(a["week"]), esc(a["methodology"]), esc(a["generated_kst"]),
+               self.us_rule_html())
+        )
+        official = ('<section class="sec" id="official"><div class="sec-head"><span class="sec-no">↗</span>'
+                    '<h2>빠진 주의를 채우는 공식 자료</h2><span class="sec-aside">정부·공공기관 페이지 · GenRank 데이터 아님</span></div>%s</section>'
+                    % self.us_official_html(extra=True))
+        qlist = ('<section class="sec" id="questions"><div class="sec-head"><span class="sec-no">Q</span>'
+                 '<h2>선물 질문 %d개 — AI 답변 6개씩 전수 검사</h2>'
+                 '<span class="sec-aside">질문을 누르면 답변 원문·문맥을 볼 수 있습니다</span></div>%s</section>'
+                 % (nq, self.us_qgrid_html(a["questions"])))
+        note_html = ('<section class="sec"><div class="sec-head"><h2>상태·갱신 안내</h2></div>'
+                     '<p class="lede">이 페이지는 정적 빌드 타임 스냅샷(%s 주 · 방법론 v%s)으로 그려집니다. '
+                     '빈 결과·지연·API 오류·출처 링크 실패 때 보이는 화면은 <a href="/status/">상태 화면 페이지</a>에서 직접 재현해 볼 수 있습니다. '
+                     '새 측정 주는 <span class="mono">python3 scripts/fetch_gift_answers.py</span> → <span class="mono">python3 scripts/build_site.py</span> 순서로 반영됩니다.</p></section>'
+                     % (esc(a["week"]), esc(a["methodology"])))
+        body = (
+            '<div class="wrap">\n'
+            '<header class="page-head">'
+            '<p class="crumbs"><a href="/">홈</a> / AI가 말해주지 않은 것</p>'
+            '<p class="kicker">AI가 말해주지 않은 것 · GENRANK API RESPONSE AUDIT</p>'
+            '<h1>AI는 선물을 추천하면서, 무엇을 말하지 않았을까</h1>'
+            '<p class="lede">GenRank에 올라온 선물 질문 %d개에 AI 6곳이 답한 원문 %d개를 전수 검사했습니다. '
+            '복용약·알레르기·교환·환불·유통기한·보관 같은 공통 4종 주의를 하나라도 말한 답변은 <b>%d개(%s%%)</b>, '
+            '복용약 주의는 <b>%d개</b>였습니다. 모두 GenRank API <span class="mono">questions/{slug}/results</span> 응답 원문에서 규칙으로 센 실측값입니다.</p>'
+            '<div class="meta-row"><span class="tag">측정 주 %s</span><span class="tag">방법론 v%s</span><span class="tag">마지막 갱신 %s</span>'
+            '<span class="tag">응답 원문 %s자</span><span class="tag">출처: GenRank.com</span></div>'
+            '<div class="cta-row"><a class="btn" href="/#unspoken-hero">대표 결과 보기 <span class="arr">→</span></a>'
+            '<a class="btn-ghost" href="/status/">상태 화면 재현 (빈 결과·지연·오류·링크 실패)</a>'
+            '<a class="btn-ghost" href="/#diagnose">내 선물 처방 받기</a></div>'
+            '</header>\n'
+            '<section class="sec"><div class="sec-head"><span class="sec-no">!</span><h2>집계 요약</h2>'
+            '<span class="sec-aside">공통 4종 + 추가 2종</span></div>'
+            '<div class="us-stats">%s</div>%s</section>\n'
+            '%s\n%s\n%s\n%s\n%s\n</div>'
+            % (nq, n, a["core_any"], a["core_any_pct"], med["count"], esc(a["week"]), esc(a["methodology"]),
+               esc(a["generated_kst"]), format(a["chars_total"], ","), stats, table, method, official, qlist,
+               self.source_box(), note_html)
+        )
+        title = "AI가 말해주지 않은 것 — 선물 질문 14개 · AI 답변 84개 전수 집계 | 선물 실패 방지 처방전"
+        desc = ("GenRank 선물 질문 14개에 대한 AI 6곳 답변 원문 84개를 전수 검사. 복용약 0/84 · 알레르기 1/84 · 교환·환불 5/84 · 유통기한·보관 6/84 · "
+                "카페인 3/84 · 어린이 안전 2/84. 응답 원문 링크와 공식 자료(식약처·소비자원·국가기술표준원) 포함. 출처: GenRank.com")
+        self.write("/unspoken/", self.page(title, desc, "/unspoken/", "default", body, active="unspoken", datapage="unspoken-index"))
+        self.add_url("/unspoken/", 0.9)
+
+    # ── /unspoken/{slug}/ : 질문별 상세 (답변 6개 원문·셈 문맥) ─────────────────
+    def build_unspoken_pages(self):
+        a = self.ds.answers
+        if a.get("empty"):
+            return 0
+        qs = a["questions"]
+        for idx, rec in enumerate(qs):
+            body = self._unspoken_detail_html(rec, idx, qs)
+            title = "“%s” — AI 6곳 중 주의를 말한 답변 %d/%d | AI가 말해주지 않은 것" % (rec["text"], rec["any_core"], rec["counted"])
+            desc = ("GenRank 선물 질문 “%s”에 대한 AI 6곳 답변 원문 %d개 전수 검사. 공통 4종 주의를 말한 답변 %d개 — "
+                    "복용약 %d/%d · 알레르기 %d/%d · 교환·환불 %d/%d · 유통기한·보관 %d/%d. 응답 원문 전체와 공식 자료 링크 포함. 출처: GenRank.com"
+                    % (rec["text"], rec["counted"], rec["any_core"], rec["counts"]["medication"], rec["counted"], rec["counts"]["allergy"], rec["counted"],
+                       rec["counts"]["exchange"], rec["counted"], rec["counts"]["expiry"], rec["counted"]))
+            og = "default"
+            cats = rec.get("categories") or []
+            if cats and cats[0] in self.ds.cats:
+                og = "c/%s" % cats[0]
+            self.write(self.us_path(rec["slug"]),
+                       self.page(title, desc, self.us_path(rec["slug"]), og, body, active="unspoken", datapage="unspoken"))
+            self.add_url(self.us_path(rec["slug"]), 0.7)
+        return len(qs)
+
+    def _unspoken_detail_html(self, rec, idx, qs):
+        a = self.ds.answers
+        n = rec["counted"]
+        cat = self.us_cat_name(rec)
+        q_url = C.GENRANK_QUESTION_URL.format(slug=urllib.parse.quote(rec["slug"], safe=""))
+        med = next(c for c in a["cautions"] if c["key"] == "medication")
+        med_cnt = rec["counts"]["medication"]
+        zero_keys = [c["key"] for c in a["cautions"] if rec["counts"][c["key"]] == 0]
+        hit_keys = [c["key"] for c in a["cautions"] if rec["counts"][c["key"]] > 0]
+        hit_names = [c["label"] for c in a["cautions"] if rec["counts"][c["key"]] > 0]
+        ans_cards = []
+        for m in rec["answers"]:
+            hits = [c for c in a["cautions"] if m["hits"][c["key"]]["hit"]]
+            if hits:
+                chips = []
+                for c in hits:
+                    h = m["hits"][c["key"]]
+                    chips.append('<div class="ua-hit"><span class="ua-hit-k">%s</span><span class="ua-hit-t">%s</span>'
+                                 '<q class="ua-snip">%s</q></div>'
+                                 % (esc(c["label"]), esc(" · ".join(h["terms"])), esc(h["snippet"])))
+                hit_html = '<div class="ua-hits">%s</div>' % "".join(chips)
+            else:
+                hit_html = '<p class="ua-none">6가지 주의 표현이 이 답변에 없었습니다.</p>'
+            cites = " · ".join('<a href="%s" target="_blank" rel="noopener">%s</a>'
+                               % (esc(c["url"]), esc(c["domain"] or c["title"] or "출처")) for c in m["citations"][:6])
+            weight_txt = (" · 가중치 %s" % m["weight"]) if m.get("weight") is not None else ""
+            raw_text = esc(m["text"]).replace("\n", "<br>")
+            ans_cards.append(
+                '<article class="us-ans%s" data-model="%s">'
+                '<div class="us-ans-head"><b>%s</b><span class="us-ans-meta">%s%s · %s자</span>'
+                '<span class="us-ans-flag %s">%s</span></div>'
+                '%s'
+                '<details class="us-ans-text"><summary>이 답변 원문 전체 보기 (%s자)</summary><div class="ua-text">%s</div></details>'
+                '%s'
+                '</article>'
+                % (" is-hit" if hits else "", esc(m["model_id"]),
+                   esc(m["model_name"]), esc(m["provider"]), esc(weight_txt), format(m["chars"], ","),
+                   "is-hit" if hits else "is-none",
+                   ("주의 %d개 언급" % len(hits)) if hits else "주의 표현 없음",
+                   hit_html, format(m["chars"], ","), raw_text,
+                   ('<div class="us-ans-cite"><span>답변 인용 출처</span>%s</div>' % cites) if cites else ""))
+        prev_q = qs[idx - 1] if idx > 0 else None
+        next_q = qs[idx + 1] if idx < len(qs) - 1 else None
+        nav = '<nav class="us-pnav" aria-label="다른 질문">'
+        if prev_q:
+            nav += '<a class="us-prev" href="%s"><span>← 이전 질문</span><b>%s</b></a>' % (self.us_path(prev_q["slug"]), esc(prev_q["text"]))
+        else:
+            nav += '<span></span>'
+        if next_q:
+            nav += '<a class="us-next" href="%s"><span>다음 질문 →</span><b>%s</b></a>' % (self.us_path(next_q["slug"]), esc(next_q["text"]))
+        nav += '</nav>'
+        if rec["any_all"] == 0:
+            verdict_line = "AI 답변 %d개 모두 6가지 주의를 하나도 말하지 않았습니다." % n
+        else:
+            verdict_line = "공통 4종 중 하나라도 말한 답변 %d/%d · 6종 중 하나라도 %d/%d" % (rec["any_core"], n, rec["any_all"], n)
+        body = (
+            '<div class="wrap">\n'
+            '<header class="page-head">'
+            '<p class="crumbs"><a href="/">홈</a> / <a href="/unspoken/">AI가 말해주지 않은 것</a> / 질문</p>'
+            '<p class="kicker">AI가 말해주지 않은 것 · GENRANK 질문 %s</p>'
+            '<h1>“%s”</h1>'
+            '<p class="lede">GenRank 한국 지수 active 질문입니다. %s 주에 AI 6곳이 이 질문에 답한 원문 %d개(%s자)를 전수 검사했습니다. '
+            'AI 6곳 중 <b>복용약 주의를 말한 답변 %d개</b>, 공통 4종 주의를 하나라도 말한 답변 %d개입니다.</p>'
+            '<div class="meta-row"><span class="tag">측정 주 %s</span><span class="tag">방법론 v%s</span><span class="tag">%s</span>'
+            '<span class="tag">응답 원문 %d개 · %s자</span><span class="tag">조회 %s</span>'
+            '<a class="btn btn-sm" href="%s" target="_blank" rel="noopener">GenRank 질문 페이지에서 원문 보기 ↗</a></div>'
+            '</header>\n'
+            '<div id="us-state-banner" class="us-state-banner" role="status" hidden></div>\n'
+            '<div id="us-state-empty" class="state-box is-empty" hidden><h2>빈 결과 — 이 주에는 집계할 답변이 없습니다</h2>'
+            '<p>GenRank API가 이 질문의 새 측정을 아직 마치지 않았거나 응답이 비어 있을 때 보이는 화면입니다. '
+            '마지막 성공 스냅샷을 기다리거나 <a href="%s" target="_blank" rel="noopener">GenRank 질문 페이지</a>에서 직접 확인하세요.</p>'
+            '<p><a class="btn-ghost btn-sm" href="%s">정상 화면으로</a> <a class="link-more" href="/status/">상태 화면 안내 →</a></p></div>\n'
+            '<div id="us-state-slow" class="state-box is-slow" hidden><span class="state-spinner" aria-hidden="true"></span>'
+            '<h2>GenRank 답변 원문을 불러오는 중입니다…</h2>'
+            '<p>응답이 평소보다 늦어지고 있습니다. 10초 이상 기다려도 그대로면 새로고침하거나 GenRank 질문 페이지에서 직접 확인하세요. '
+            '이 사이트는 저장된 스냅샷(%s 주)이 있어 느려도 결과를 먼저 보여드립니다.</p></div>\n'
+            '<div id="us-state-error" class="state-box is-error" hidden><h2>GenRank API 응답 오류 (503) — 새 측정을 가져오지 못했습니다</h2>'
+            '<p>지금은 새 주 데이터를 받을 수 없습니다. <b>마지막 성공 스냅샷(%s 주 · 방법론 v%s · %s 조회)</b>을 대신 보여드립니다. '
+            '잠시 뒤 <a href="%s">다시 시도</a>하거나 <a href="%s" target="_blank" rel="noopener">GenRank 질문 페이지</a>에서 확인하세요.</p></div>\n'
+            '<div id="us-state-linkfail" class="state-box is-linkfail" hidden><h2>출처 링크를 열 수 없을 때 — 저장된 원문으로 대체합니다</h2>'
+            '<p>GenRank 질문 페이지 링크가 열리지 않아도, 아래 답변 원문 %d개(response_text)와 인용 출처는 이 페이지에 그대로 저장되어 있습니다. '
+            '원문 전체를 펼쳐 확인하세요.</p></div>\n'
+            '<div id="us-result">\n'
+            '<section class="us-detail" aria-label="질문별 주의누락 집계">'
+            '<div class="us-detail-top"><div class="us-dverdict"><span class="us-v-k">복용약 주의를 말한 답변</span>'
+            '<span class="us-v-n">%d<small>/%d</small></span><span class="us-v-t">AI 6곳 중 %d곳</span></div>'
+            '<p class="us-verdict-line"><b>%s</b></p>'
+            '<p class="us-modelline"><span class="us-sub-k">셈 기준</span> GenRank API <span class="mono">GET /questions/%s/results?language=ko</span> · <span class="mono">responses[].response_text</span> · %s 주 · 방법론 v%s</p></div>'
+            '<div class="us-cells">%s</div>'
+            '</section>\n'
+            '<section class="sec" aria-label="AI 6곳 답변 원문과 셈 문맥"><div class="sec-head"><span class="sec-no">A</span>'
+            '<h2>AI 6곳 답변 — 무엇을 말했고 무엇이 빠졌나</h2><span class="sec-aside">원문 %d개 · %s자 전수 검사</span></div>'
+            '<div class="us-ans-list">%s</div></section>\n'
+            '</div>\n'
+            '<section class="sec" id="official"><div class="sec-head"><span class="sec-no">↗</span>'
+            '<h2>이 질문에서 AI가 말하지 않은 주의 — 공식 자료</h2><span class="sec-aside">GenRank 데이터 아님 · 정부·공공기관 링크</span></div>'
+            '%s%s</section>\n'
+            '<section class="sec"><div class="sec-head"><span class="sec-no">§</span><h2>셈 기준</h2></div>%s'
+            '<p class="us-fine">표현이 달라도 같은 뜻이면 놓칠 수 있습니다. 정확한 원문은 위 답변 원문 전체 또는 '
+            '<a href="%s" target="_blank" rel="noopener">GenRank 질문 페이지</a>에서 확인하세요.</p></section>\n'
+            '%s\n'
+            '<div class="cta-row"><a class="btn" href="/unspoken/">14개 선물 질문 전체 집계 <span class="arr">→</span></a>'
+            '<a class="btn-ghost" href="/#diagnose">이 질문 말고 내 조건으로 선물 처방 받기</a>'
+            '<a class="btn-ghost btn-sm" href="/status/">상태 화면 재현</a></div>\n'
+            '%s\n</div>'
+            % (esc(rec["slug"]), esc(rec["text"]), esc(rec["week_start"]), n, format(rec["chars_total"], ","), med_cnt, rec["any_core"],
+               esc(rec["week_start"]), esc(rec["methodology_version"]), esc(cat), n, format(rec["chars_total"], ","), esc(a["generated_kst"]),
+               q(q_url), q(q_url), self.us_path(rec["slug"]),
+               esc(rec["week_start"]), esc(rec["week_start"]), esc(rec["methodology_version"]),
+               esc(a["generated_kst"]), q(q_url), q(q_url),
+               n, med_cnt, n, med_cnt, esc(verdict_line), esc(rec["slug"]), esc(rec["week_start"]), esc(rec["methodology_version"]),
+               self.us_counts_html(rec), n, format(rec["chars_total"], ","), "".join(ans_cards),
+               self.us_official_html(only_keys=zero_keys, extra=False, heading="AI가 말하지 않은 주의"),
+               ('<p class="us-hitnote"><b>이 질문에서 AI가 말한 주의</b> — %s</p>' % esc(" · ".join(hit_names))) if hit_names else "",
+               self.us_rule_html(), q(q_url), nav, self.source_box())
+        )
+        return body
+
+    # ── /status/ : 빈 결과·지연·API 오류·출처 링크 실패 화면 재현 ──────────────
+    def build_status(self):
+        a = self.ds.answers
+        hero_slug = a["hero"]["slug"] if (not a.get("empty") and a.get("hero")) else "food-wine-best-wine-gift"
+        base = self.us_path(hero_slug)
+        cards = [
+            ("empty", "빈 결과", "집계할 AI 답변이 0개일 때", "GenRank API가 이번 주 측정을 아직 마치지 않았거나 응답이 비어 있을 때의 화면입니다. 대신 질문 페이지 링크와 상태 안내를 보여줍니다."),
+            ("slow", "지연", "응답이 평소보다 늦어질 때", "불러오는 중 안내를 먼저 보여주고 1.8초 뒤 저장된 스냅샷으로 결과를 그립니다. 10초 이상 걸리면 새로고침·질문 페이지 확인을 안내합니다."),
+            ("error", "API 오류", "GenRank API 429·503 등 실패", "새 측정을 가져오지 못했을 때 마지막 성공 스냅샷과 오류 안내를 함께 보여줍니다."),
+            ("linkfail", "출처 링크 실패", "GenRank 질문 페이지가 열리지 않을 때", "외부 링크가 열리지 않아도 저장된 응답 원문와 인용 출처를 페이지에서 펼쳐 볼 수 있게 대체합니다."),
+        ]
+        card_html = "".join(
+            '<article class="state-card"><span class="sc-tag">%s</span><h2>%s</h2><p class="sc-sub">%s</p><p>%s</p>'
+            '<a class="btn btn-sm" href="%s?state=%s">이 상태 화면 열어 보기 <span class="arr">→</span></a></article>'
+            % (esc(k.upper()), esc(title), esc(sub), esc(desc), base, k) for k, title, sub, desc in cards)
+        log_html = ""
+        try:
+            with open(os.path.join(APP, "data", "snapshot", "gift-answers-log.json"), encoding="utf-8") as f:
+                lg = json.load(f)
+            log_html = ('<p class="small muted">마지막 동기화 기록: <b>%s</b> · API 최신 완료 주 %s · 저장된 주 %s · 받음 %d · 건너뜀 %d · 실패 %d</p>'
+                        % (esc(lg.get("ran_at") or ""), esc(lg.get("latest_completed_week") or ""),
+                           esc(", ".join(lg.get("weeks_after") or [])), len(lg.get("fetched") or []),
+                           len(lg.get("skipped") or []), len(lg.get("failed") or [])))
+        except Exception:
+            log_html = '<p class="small muted">동기화 기록 파일이 아직 없습니다.</p>'
+        body = (
+            '<div class="wrap"><header class="page-head">'
+            '<p class="crumbs"><a href="/">홈</a> / <a href="/unspoken/">AI가 말해주지 않은 것</a> / 상태 화면</p>'
+            '<p class="kicker">STATE PREVIEW · 빈 결과·지연·API 오류·출처 링크 실패</p>'
+            '<h1>상태 화면 — 직접 재현해 볼 수 있습니다</h1>'
+            '<p class="lede">이 사이트는 정적 빌드 스냅샷으로 그려져 평소에는 바로 열립니다. 아래 버튼은 질문 상세 페이지에 <span class="mono">?state=…</span>를 붙여 '
+            '각 상태에서 보이는 화면을 그대로 재현하는 링크입니다. <b>모두 재현용 시연 상태이며 실제 장애가 아닙니다.</b></p>'
+            '<div class="meta-row"><span class="tag">집계 %s 주 · 방법론 v%s</span><span class="tag">마지막 갱신 %s</span><span class="tag">출처: GenRank.com</span></div>'
+            '</header>\n'
+            '<section class="sec"><div class="sec-head"><span class="sec-no">▶</span><h2>상태 미리보기 4종</h2>'
+            '<span class="sec-aside">기준 질문: %s</span></div>'
+            '<div class="state-grid">%s</div>%s</section>\n'
+            '<section class="sec"><div class="sec-head"><span class="sec-no">§</span><h2>실제 장애 때 이렇게 동작합니다</h2></div>'
+            '<ul class="plain-list">'
+            '<li><b>빈 결과</b> — 이번 주 응답이 0개이면 첫 화면·목록·질문 페이지는 “아직 집계된 AI 답변이 없습니다” 안내와 GenRank 질문 페이지 링크를 보여줍니다. 빈 배열을 억지로 채우지 않습니다.</li>'
+            '<li><b>지연</b> — <span class="mono">fetch_gift_answers.py</span>는 요청 타임아웃 45초 후 재시도하고, 브라우저는 저장된 스냅샷으로 먼저 결과를 그린 뒤 “불러오는 중·지연” 안내를 보여줍니다.</li>'
+            '<li><b>API 오류</b> — 429(한도)·503 등 실패 시 기존 스냅샷 파일을 덮어쓰지 않고 <span class="mono">gift-answers-log.json</span>에 실패를 기록합니다. 화면에는 마지막 성공 스냅샷의 측정 주와 갱신 시각을 함께 표시합니다.</li>'
+            '<li><b>출처 링크 실패</b> — 각 질문 페이지에 GenRank 응답 원문(response_text) 전체와 인용 출처 URL을 저장해 두어, GenRank 질문 페이지가 열리지 않아도 원문을 확인할 수 있습니다.</li>'
+            '</ul></section>\n'
+            '<div class="cta-row"><a class="btn" href="%s">질문 상세 정상 화면 보기 <span class="arr">→</span></a>'
+            '<a class="btn-ghost" href="/unspoken/">14개 질문 전체 집계</a><a class="btn-ghost" href="/unspoken/#method">셈 방법 보기</a></div>\n'
+            '%s\n</div>'
+            % (esc(a.get("week") or UPDATED_DATE), esc(a.get("methodology") or C.METHODOLOGY_VERSION), esc(a.get("generated_kst") or UPDATED_DATE),
+               esc(a["hero"]["text"] if (not a.get("empty") and a.get("hero")) else "부모님 선물용 와인 추천해 줘"),
+               card_html, log_html, base, self.source_box()))
+        self.write("/status/", self.page("상태 화면 — 빈 결과·지연·API 오류·출처 링크 실패 재현 | 선물 실패 방지 처방전",
+                                         "GenRank 선물 질문 AI 답변 집계의 빈 결과·지연·API 오류·출처 링크 실패 상태 화면을 직접 재현해 볼 수 있습니다.",
+                                         "/status/", "default", body, datapage="status"))
+        self.add_url("/status/", 0.5)
+
+    # ── /tools/ : 기념일 수첩 · 주문 마감일 계산기 (v3 홈에서 이동) ────────────
+    def build_tools(self):
+        body = (
+            '<div class="wrap"><header class="page-head">'
+            '<p class="crumbs"><a href="/">홈</a> / 도구</p>'
+            '<p class="kicker">TOOLS · 기념일 수첩 · 주문 마감일 계산기</p>'
+            '<h1>기념일 수첩과 주문 마감일 계산기</h1>'
+            '<p class="lede">v4에서 첫 화면을 AI 답변 원문 주의누락 집계 중심으로 정리하며, v3의 기념일 수첩(localStorage)과 주문 마감일 계산기를 이 페이지로 옮겼습니다. '
+            '받을 날짜를 넣으면 주말·공휴일을 뺀 주문 마감일을 거꾸로 계산하고, 기념일은 이 브라우저에만 저장됩니다(로그인·서버 전송 없음).</p>'
+            '</header>\n'
+            '<section class="sec">%s</section>\n'
+            '<section class="sec">%s</section>\n'
+            '%s\n</div>' % (self.calc_html(), self.notebook_html(), self.source_box()))
+        self.write("/tools/", self.page("도구 — 기념일 수첩 · 주문 마감일 계산기 | 선물 실패 방지 처방전",
+                                        "받을 날짜에서 주말·공휴일을 뺀 주문 마감일 역산, 기념일 D-day 저장(localStorage), 캘린더 알림(.ics).",
+                                        "/tools/", "default", body, datapage="tools"))
+        self.add_url("/tools/", 0.6)
+
+    def unspoken_about_html(self):
+        a = self.ds.answers
+        if a.get("empty"):
+            return ""
+        n = a["answer_total"]
+        nq = a["question_total"]
+        med = next(c for c in a["cautions"] if c["key"] == "medication")
+        rows = "".join('<li><b>%s</b> — %d/%d 답변(%.1f%%) · 질문 %d/%d · 찾는 표현: %s</li>'
+                       % (esc(c["label"]), c["count"], n, c["pct"], c["questions"], nq, esc(self.us_terms(c))) for c in a["cautions"])
+        return (
+            '<section class="sec" id="unspoken"><div class="sec-head"><h2>v4 — AI가 말해주지 않은 것 (업데이트 %s)</h2>'
+            '<span class="sec-aside">GenRank API questions/{slug}/results 응답 원문 실측 · %s 주 · 방법론 v%s</span></div>'
+            '<p class="lede">GenRank에 올라온 선물 질문 %d개(active, 원문에 ‘선물’)에 AI 6곳이 답한 원문 %d개(%s자)를 '
+            'GenRank API v2 <span class="mono">GET /questions/{slug}/results?language=ko</span>로 받아, 응답 원문 <span class="mono">responses[].response_text</span>에 '
+            '주의 표현이 들어 있는지 정규식 규칙으로 셌습니다. 그 결과 공통 4종 주의 중 하나라도 말한 답변은 %d/%d(%.1f%%)였습니다.</p>'
+            '<ul class="plain-list">%s</ul>'
+            '<div class="guide-box" style="margin-top:14px"><b>세 가지 구분</b> — ① 답변 원문·표면·질문·측정 주는 <b>GenRank API 데이터</b>, '
+            '② 주의 포함 여부 O/X는 <b>서비스 자체 정규식 규칙</b>(GenRank의 판정 아님), ③ 공식 자료 링크(식약처·한국소비자원·국가기술표준원·국민권익위원회)는 '
+            '서비스가 덧붙인 <b>참고 링크</b>이며 GenRank 데이터가 아닙니다.</div>'
+            '<ul class="plain-list" style="margin-top:12px">'
+            '<li><b>질문별 페이지</b> — <a href="/unspoken/">/unspoken/</a> (목록·셈 방법·공식 자료) · 질문마다 <span class="mono">/unspoken/{slug}/</span>에서 답변 6개 원문 전체와 일치 문맥을 볼 수 있습니다.</li>'
+            '<li><b>상태 화면</b> — <a href="/status/">/status/</a>에서 빈 결과·지연·API 오류·출처 링크 실패 화면을 직접 재현해 볼 수 있습니다.</li>'
+            '<li><b>갱신</b> — <span class="mono">python3 scripts/fetch_gift_answers.py</span>(새 주만 받기, 하루 쿼터 보호) → <span class="mono">python3 scripts/build_site.py</span>. 빌드는 가장 최신 week_start를 자동으로 골라 반영합니다.</li>'
+            '<li><b>옮긴 도구</b> — v3 홈의 기념일 수첩·주문 마감일 계산기는 <a href="/tools/">/tools/</a>로 옮겼습니다. 처방 데이터 스냅샷은 %s 주(방법론 v%s), AI 답변 원문은 %s 주(방법론 v%s) 기준입니다.</li>'
+            '</ul></section>'
+            % (UPDATED_DATE, esc(a["week"]), esc(a["methodology"]), nq, n, format(a["chars_total"], ","),
+               a["core_any"], n, a["core_any_pct"], rows,
+               C.MEASURED_WEEK, C.METHODOLOGY_VERSION, esc(a["week"]), esc(a["methodology"])))
 
     # ── 2. 결과 화면 셸 ────────────────────────────────────────────────────
     def build_result_shell(self):
@@ -886,6 +1551,12 @@ class Site:
             budget_note = '<p class="sec-intro" style="margin-top:6px"><span class="tag tag-green">예산 질문</span> 이 질문은 <b>%s</b> 예산과 연결되는 가격 표현이 들어간 질문입니다. 처방전에서 이 예산을 고르면 예산 근거로 인용됩니다.</p>' % lab
         elif spec and spec.get("value"):
             budget_note = '<p class="sec-intro" style="margin-top:6px"><span class="tag">가성비 질문</span> “가성비” 표현이 들어간 질문입니다. 5만원 이하 예산에서 약한 근거로 쓰입니다.</p>'
+        _arec = self.ds.answer_question_by_slug.get(slug)
+        if _arec:
+            budget_note += ('<p class="sec-intro" style="margin-top:6px"><span class="tag tag-rust">AI 답변 원문 집계 (v4)</span> '
+                            '이 질문의 AI 6곳 답변 원문 %d개 중 공통 4종 주의를 하나라도 말한 답변은 %d개, 복용약 주의는 %d개입니다. '
+                            '<a class="link-more" href="%s">답변 6개 원문·문맥 보기 →</a></p>'
+                            % (_arec["counted"], _arec["any_core"], _arec["counts"]["medication"], self.us_path(slug)))
         uses = "".join('<li><a href="/situations/%s/">%s</a> <span class="muted small">— %s</span> <a class="link-more" href="/result/?s=%s&b=any&c=none">처방전 보기 →</a></li>'
                        % (esc(s["slug"]), esc(s["h1"]), esc(s["menu"]), esc(s["slug"])) for s in used_in)
         uses_html = uses if uses else '<li class="muted">아직 기본 처방에는 쓰이지 않았습니다. 예산·걱정 조합에 따라 인용될 수 있습니다.</li>'
@@ -1076,8 +1747,8 @@ class Site:
             '<li><b>판매처 최종 확인</b> — 결제 전 판매처의 최종 가격·옵션·배송일·교환·환불 규정을 반드시 확인하세요.</li>'
             '<li><b>건강·알레르기</b> — 안전을 보장하지 않으며 ‘확인 필요’로만 표시합니다.</li>'
             '<li><b>한계</b> — 가격대는 근사치, 위험 태그는 편집 판단, 브랜드 데이터는 카테고리 상위 3곳에 한정됩니다.</li>'
-            '<li><b>업데이트 날짜</b> — <b>%s</b> (v3: <a href="/mine/">선물 지뢰 검사</a> · 원클릭 예시 · 기념일 수첩 · 근거 3종 · <a href="/faq/">FAQ 12</a> · <a href="/cases/">사례 6</a>)</li>'
-            '</ul></div></div></section>' % (UPDATED_DATE, C.GENRANK_BASE, C.MEASURED_WEEK, C.METHODOLOGY_VERSION, BUILD_DATE, UPDATED_DATE))
+            '<li><b>업데이트 날짜</b> — <b>%s</b> (v4: <a href="/unspoken/">AI가 말해주지 않은 것</a> — GenRank questions/{slug}/results 응답 원문 실측 · 첫 화면 대표 결과 · <a href="/status/">상태 화면</a> · 도구는 <a href="/tools/">/tools/</a>로 이동 / v3: <a href="/mine/">선물 지뢰 검사</a> · <a href="/faq/">FAQ 12</a> · <a href="/cases/">사례 6</a>)</li>'
+            '</ul></div></div></section>' % (UPDATED_DATE, C.GENRANK_BASE, C.MEASURED_WEEK, C.METHODOLOGY_VERSION, BUILD_DATE, UPDATED_DATE)) + self.unspoken_about_html()
         body = (
             '<div class="wrap"><header class="page-head"><p class="crumbs"><a href="/">홈</a> / 이 서비스는</p>'
             '<h1>이 서비스는 — 선물 실패를 줄이는 처방전</h1>'
@@ -1097,7 +1768,7 @@ class Site:
             '<section class="sec"><div class="sec-head"><h2>데이터와 출처</h2></div>'
             '<ul class="plain-list">'
             '<li>출처: <a href="%s" target="_blank" rel="noopener">GenRank.com</a> (한국 지수, 측정 주 %s, 방법론 v%s, API v2)</li>'
-            '<li>쓰는 API 경로: <span class="mono">/categories?language=ko</span>, <span class="mono">/categories/{key}/questions?language=ko</span>, <span class="mono">/entities/{id}/overview?language=ko</span>, <span class="mono">/models?language=ko</span>, <span class="mono">/runs?language=ko</span></li>'
+            '<li>쓰는 API 경로: <span class="mono">/categories?language=ko</span>, <span class="mono">/categories/{key}/questions?language=ko</span>, <span class="mono">/entities/{id}/overview?language=ko</span>, <span class="mono">/questions/{slug}/results?language=ko</span>(v4 · 선물 질문 14개 AI 답변 원문), <span class="mono">/models?language=ko</span>, <span class="mono">/runs?language=ko</span></li>'
             '<li>쓰지 않는 것: 지난 시즌(retired) 질문, AI별 비교 화면, 실시간 가격</li>'
             '<li>GenRank.com의 보증·후원을 받지 않으며, 순위는 “AI 6곳이 같은 질문에 답할 때 가장 많이 언급한 브랜드”를 뜻합니다. 제품의 품질이나 판매량 순위가 아닙니다.</li>'
             '</ul>'
@@ -1191,7 +1862,7 @@ def build_og_images(ds, site_url):
             lines.append(line)
         return lines
 
-    def make(name, overline, title, sub, foot="출처: GenRank.com · 2026-12-20 주 측정"):
+    def make(name, overline, title, sub, foot="출처: GenRank.com · 2026-12-20 주 측정", stamp="2026-12-20"):
         img = Image.new("RGB", (W, H), PAPER)
         d = ImageDraw.Draw(img)
         d.rectangle([22, 22, W - 23, H - 23], outline=INK, width=3)
@@ -1225,12 +1896,21 @@ def build_og_images(ds, site_url):
         cx, cy, r = W - 120, H - 186, 56
         d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=RUST, width=3)
         d.ellipse([cx - r + 7, cy - r + 7, cx + r - 7, cy + r - 7], outline=RUST, width=1)
-        d.text((cx, cy - 14), "2026-12-20", font=font(mono_path, 15), fill=RUST, anchor="mm")
+        d.text((cx, cy - 14), stamp, font=font(mono_path, 15), fill=RUST, anchor="mm")
         d.text((cx, cy + 10), "GenRank.com", font=font(mono_path, 13), fill=RUST, anchor="mm")
         img.save(os.path.join(og_dir, name), optimize=True)
 
-    make("default.png", "GIFT PRESCRIPTION · 2026-12-20 주", "선물, 실패하기 전에 처방받으세요",
-         "받는 분·상황·예산·걱정을 고르면, 피해야 할 선물과 안전한 대안 3안을 처방합니다.")
+    ans_week = ds.answer_week or "2026-12-27"
+    if not ds.answers.get("empty"):
+        a = ds.answers
+        med = next(c for c in a["cautions"] if c["key"] == "medication")
+        make("default.png", "AI가 말해주지 않은 것 · %s 주" % ans_week, "AI는 선물을 추천하면서, 무엇을 말하지 않았을까",
+             "선물 질문 %d개 · AI 답변 %d개 전수 검사 — 공통 4종 주의를 말한 답변 %d/%d · 복용약 %d/%d" % (
+                 a["question_total"], a["answer_total"], a["core_any"], a["answer_total"], med["count"], a["answer_total"]),
+             "출처: GenRank.com · AI 답변 원문 %s 주 · 처방 데이터 2026-12-20 주" % ans_week, stamp=ans_week)
+    else:
+        make("default.png", "GIFT PRESCRIPTION · 2026-12-20 주", "선물, 실패하기 전에 처방받으세요",
+             "받는 분·상황·예산·걱정을 고르면, 피해야 할 선물과 안전한 대안 3안을 처방합니다.")
     for s in ds.situations:
         make("situations/%s.png" % s["slug"], "상황별 선물 처방 · %s" % ds.persona_by_id[s["persona"]]["name"], s["h1"],
              s["title"], "출처: GenRank.com · 2026-12-20 주 측정 · AI 6곳 언급 데이터")
@@ -1263,6 +1943,10 @@ def main():
     site.build_brands()
     nq = site.build_questions()
     site.build_mine()
+    site.build_unspoken_index()
+    nun = site.build_unspoken_pages()
+    site.build_status()
+    site.build_tools()
     site.build_faq()
     site.build_cases()
     site.build_about()
@@ -1275,7 +1959,10 @@ def main():
     total_files = sum(len(f) for _, _, f in os.walk(DIST))
     print("빌드 완료: %s" % DIST)
     print("  페이지 %d (HTML) · 질문 페이지 %d · 사이트맵 URL %d · 전체 파일 %d" % (site.pages, nq, len(site.urls), total_files))
-    print("  처방전 조합 %d · 카테고리 %d · 브랜드 %d" % (len(ds.prescriptions), len(ds.cats), len(ds.brands)))
+    print("  처방전 조합 %d · 카테고리 %d · 브랜드 %d · AI 답변 질문 페이지 %d" % (len(ds.prescriptions), len(ds.cats), len(ds.brands), nun))
+    if not ds.answers.get("empty"):
+        print("  AI 답변 원문 집계: %s 주 · 방법론 v%s · 질문 %d · 답변 %d · 공통 4종 언급 %d/%d" % (
+            ds.answers["week"], ds.answers["methodology"], ds.answers["question_total"], ds.answers["answer_total"], ds.answers["core_any"], ds.answers["answer_total"]))
 
 
 if __name__ == "__main__":

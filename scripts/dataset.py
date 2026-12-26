@@ -9,6 +9,7 @@ import os
 import urllib.parse
 
 import config as C
+import gift_answers as GA
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
@@ -70,6 +71,12 @@ class Dataset:
         self.prescriptions = {}
         self._build_prescriptions()
         self.facts = self._build_facts()
+        # v4: AI 답변 원문 주의누락 집계 (GenRank API questions/{slug}/results 스냅샷)
+        self.answers = GA.analyze_dir()
+        self.answer_week = self.answers.get("week") or ""
+        self.answer_methodology = self.answers.get("methodology") or ""
+        self.answer_generated_date = self.answers.get("generated_date") or C.SITE_UPDATED
+        self.answer_question_by_slug = {q["slug"]: q for q in self.answers.get("questions", [])}
 
     # ── 의외의 선물 데이터 팩트 (스냅샷에서 빌드 타임에 계산) ──────────────
     def _gift_pool_keys(self):

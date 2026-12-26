@@ -1,0 +1,46 @@
+{
+  "ran_at": "2026-12-27 07:48:00 KST",
+  "latest_completed_week": "2026-12-27",
+  "slugs": [
+    "baby-clothing-best-baby-gift",
+    "baby-dolls-transactional-character-figure",
+    "baby-toys-best-general-2",
+    "beauty-bath-best-hand-cream",
+    "fashion-accessories-best-scarf-2",
+    "jewelry-pieces-make-gifts-ko",
+    "chocolates-gifting-ko",
+    "food-makgeolli-best-general-4",
+    "food-spirits-best-gift",
+    "food-tea-best-gift-set",
+    "food-wine-best-wine-gift",
+    "home-bedding-transactional-towel",
+    "home-decor-transactional-objet-vase",
+    "pens-writing-instruments-make-gifts-ko"
+  ],
+  "fetched": [],
+  "skipped": [
+    "baby-clothing-best-baby-gift",
+    "baby-dolls-transactional-character-figure",
+    "baby-toys-best-general-2",
+    "beauty-bath-best-hand-cream",
+    "fashion-accessories-best-scarf-2",
+    "jewelry-pieces-make-gifts-ko",
+    "chocolates-gifting-ko",
+    "food-makgeolli-best-general-4",
+    "food-spirits-best-gift",
+    "food-tea-best-gift-set",
+    "food-wine-best-wine-gift",
+    "home-bedding-transactional-towel",
+    "home-decor-transactional-objet-vase",
+    "pens-writing-instruments-make-gifts-ko"
+  ],
+  "failed": [],
+  "quota": {
+    "day_remaining": "84",
+    "month_remaining": "9884",
+    "minute_remaining": "8"
+  },
+  "weeks_after": [
+    "2026-12-27"
+  ]
+}
