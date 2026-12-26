@@ -497,6 +497,45 @@ class Dataset:
         }
         return {"level": level, "text": texts[level], "gmin": gmin, "gmax": gmax}
 
+    # ── v3: 추천 카드마다 고정 근거 3종 (맞는 이유 · 피해야 할 경우 · 실패 방지 체크) ──
+    def _fit_why(self, key, sit, budget, bid):
+        rec = self.cats[key]
+        g = rec["guide"]
+        b = self.brands[bid]
+        persona = self.persona_by_id[sit["persona"]]
+        in_focus = key in sit["focus"]
+        in_persona = key in persona["categories"]
+        rel = ("%s 후보 카테고리" % persona["name"]) if in_persona else ("%s 일반 후보에는 없는 카테고리(조건 기준 대안)" % persona["name"])
+        sit_txt = ("‘%s’ 상황 우선 카테고리" % sit["cardName"]) if in_focus else ("‘%s’ 상황 우선 카테고리는 아님" % sit["cardName"])
+        if budget["lo"] is None:
+            bud = "예산 미정 — 참고 가격대 %s~%s만원(상한 %s만원 이내 기준)" % (fmt_won(g["min"]), fmt_won(g["max"]), fmt_won(C.ANY_BUDGET_MAX))
+        else:
+            lo, hi = budget["lo"], budget["hi"]
+            if hi is not None and g["min"] >= hi:
+                bud = "예산(%s) 대비 참고 가격대 %s~%s만원 — 예산 초과 가능" % (budget["short"], fmt_won(g["min"]), fmt_won(g["max"]))
+            elif g["max"] < lo:
+                bud = "예산(%s) 대비 참고 가격대 %s~%s만원 — 예산보다 저렴" % (budget["short"], fmt_won(g["min"]), fmt_won(g["max"]))
+            else:
+                bud = "예산(%s)과 참고 가격대 %s~%s만원이 겹침" % (budget["short"], fmt_won(g["min"]), fmt_won(g["max"]))
+        return "%s · %s · %s · 최근 4주 언급률 %s%%" % (rel, sit_txt, bud, b["inc"])
+
+    def _avoid_if(self, key):
+        rec = self.cats[key]
+        tags = rec["risk"][0]
+        parts = [C.MINE_TAG_ADVICE[t] for t in tags if t in C.MINE_TAG_ADVICE]
+        base = " / ".join(parts[:3]) if parts else "구성·옵션을 확인하지 않은 경우"
+        reason = rec["risk"][1]
+        return ("%s — %s" % (base, reason)) if reason else base
+
+    def _fail_check(self, key, sit):
+        rec = self.cats[key]
+        lead = sit.get("lead", list(C.DEFAULT_LEAD))
+        care = (rec["guide"].get("care") or "").strip()
+        out = "주문: 받을 날 %d영업일 전까지(주문 마감일 계산기) · 포장/메시지 카드 문구 준비 · 교환·환불 가능 여부 확인" % lead[1]
+        if care:
+            out += " · " + care
+        return out
+
     def _matched_questions(self, keys, sit, budget):
         seen = {}
         order = []
@@ -602,7 +641,9 @@ class Dataset:
             bqs = self.brands[b1]["qs"]
             surf = qb["surf"] if qb else (max([x["surf"] for x in bqs]) if bqs else None)
             return {"cat": k, "brand": b1, "alt": b2, "why": self._why_sentence(k, b1, sit),
-                    "ev": self._evidence(k, b1, sit), "surf": surf, "qslug": (qb["slug"] if qb else None)}
+                    "ev": self._evidence(k, b1, sit), "surf": surf, "qslug": (qb["slug"] if qb else None),
+                    "fitWhy": self._fit_why(k, sit, budget, b1), "avoidIf": self._avoid_if(k),
+                    "failCheck": self._fail_check(k, sit)}
 
         def legal_badge(cat_keys):
             """청탁금지법(김영란법) 참고 배지 — 은사·직장동료(공직자등) 선물에게만 표시한다."""
@@ -780,7 +821,10 @@ class Dataset:
     def export_client(self):
         """결과 화면(/result/) 자바스크립트가 쓰는 최소 데이터."""
         cats = {k: {"name": r["name"], "total": r["total"],
-                    "guide": {"min": r["guide"]["min"], "max": r["guide"]["max"]}}
+                    "guide": {"min": r["guide"]["min"], "max": r["guide"]["max"]},
+                    "tags": list(r["risk"][0]), "reason": r["risk"][1],
+                    "care": (r["guide"].get("care") or "").strip(), "tip": r["guide"].get("tip", ""),
+                    "health": C.MINE_HEALTH.get(k, ""), "aliases": C.MINE_ALIASES.get(k, [])}
                 for k, r in self.cats.items()}
         brands = {bid: {"slug": b["slug"], "name": b["name"]} for bid, b in self.brands.items()}
         qs = {slug: {"text": q["text"], "cat": q["cat"]} for slug, q in self.questions.items()}
@@ -803,11 +847,14 @@ class Dataset:
                 "models": [{"name": m["name"], "provider": m["provider"]} for m in self.active_models],
                 "genrankBase": C.GENRANK_BASE,
                 "anyBudgetMax": C.ANY_BUDGET_MAX,
+                "updated": C.SITE_UPDATED,
+                "tagAdvice": C.MINE_TAG_ADVICE,
+                "tagLabels": C.RISK_TAG_KO,
             },
             "legal": C.LEGAL,
             "facts": self.facts,
-            "personas": [dict({k: p[k] for k in ("id", "name", "short", "line", "desc")}, legal=(p["id"] == "colleagues")) for p in self.personas],
-            "situations": [dict({k: s[k] for k in ("slug", "persona", "menu", "cardName", "h1", "title", "summary", "intro", "timing", "note", "lead")}) for s in self.situations],
+            "personas": [dict({k: p[k] for k in ("id", "name", "short", "line", "desc", "categories")}, legal=(p["id"] == "colleagues")) for p in self.personas],
+            "situations": [dict({k: s[k] for k in ("slug", "persona", "menu", "cardName", "h1", "title", "summary", "intro", "timing", "note", "lead", "focus", "kw")}) for s in self.situations],
             "budgets": self.budgets,
             "concerns": [{k: c[k] for k in ("id", "label", "short", "line", "avoidTitle", "help")} for c in self.concerns],
             "cats": cats,
