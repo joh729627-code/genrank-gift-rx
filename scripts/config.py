@@ -6,7 +6,7 @@
 GenRank.com 에서 오는 값(순위·언급률·질문·브랜드)은 전부 스냅샷 JSON 에서 읽는다.
 """
 
-SERVICE_NAME = "선물 실패 방지 처방전"
+SERVICE_NAME = "선물 실패 방지 처방전 · GiftRx"
 SERVICE_HERO_TITLE = "선물, 실패하기 전에 처방받으세요"
 SERVICE_HERO_SUB = "상대와 상황만 고르면, 피해야 할 선물과 안전한 대안을 알려드립니다."
 SERVICE_HERO_CTA = "30초 처방 시작하기"
@@ -692,7 +692,7 @@ MINE_HEALTH = {
     "products-sports-fishing": "낚시 방식(민물/바다)·로드 길이·릴 방향을 확인하세요 — 확인 필요.",
     "products-sports-camping": "인원수·계절·무게와 안전 인증을 확인하세요 — 확인 필요.",
     "products-sports-fitness": "설치 공간·하중·부상 이력과 안전 사용법을 확인하세요 — 확인 필요.",
-    "services-beauty-spa": "임신·피부 질환·마사지 금기 여부를 예약 시 확인하세요 — 확인 필요.",
+    "services-beauty-spa": "임신·피부 질환 시 마사지 가능 여부는 예약 시 확인하세요 — 확인 필요 신호.",
 }
 
 # ── 검색 질문형 FAQ 12 ────────────────────────────────────────────────────────

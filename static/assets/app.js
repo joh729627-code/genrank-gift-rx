@@ -1,4 +1,4 @@
-/* 선물 실패 방지 처방전 — 홈 진단 마법사 + 결과 화면 + 주문 마감일 계산기 + 공유 카드(Canvas) */
+/* 선물 실패 방지 처방전 · GiftRx — 홈 진단 마법사 + 결과 화면 + 주문 마감일 계산기 + 공유 카드(Canvas) */
 (function () {
   'use strict';
 
@@ -612,7 +612,7 @@
 
     var sit = data.situations.filter(function (x) { return x.slug === rx.s; })[0];
     var persona = data.personas.filter(function (x) { return x.id === rx.to; })[0];
-    document.title = rx.diagnosisSub + ' 선물 처방전 ' + rx.code + ' · 선물 실패 방지 처방전';
+    document.title = rx.diagnosisSub + ' 선물 처방전 ' + rx.code + ' · 선물 실패 방지 처방전 · GiftRx';
     var metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) metaDesc.setAttribute('content', rx.diagnosis + ' ' + rx.diagnosisSub + ' — 실패 위험 판정, 피해야 할 선물 금지 목록, AI 6곳 언급 데이터 기반 선물 3안, 주문 마감일 계산기, 건네는 말. 출처: GenRank.com (2026-12-20 주).');
 
@@ -877,7 +877,7 @@
 
   function rxText(rx) {
     var lines = [];
-    lines.push('[선물 실패 방지 처방전 ' + rx.code + '] ' + rx.diagnosisSub);
+    lines.push('[선물 실패 방지 처방전 · GiftRx ' + rx.code + '] ' + rx.diagnosisSub);
     lines.push('① 진단: ' + rx.diagnosis);
     lines.push('실패 위험 판정: ' + rx.risk.label + ' (' + rx.risk.score + '/100) — ' + rx.risk.advice);
     lines.push('② 피해야 할 선물: ' + rx.avoid.map(function (a) { return a.name; }).join(', '));
@@ -1254,7 +1254,7 @@
     else { level = 'ok'; label = '괜찮음'; advice = '이 조건에서는 무난한 선택이에요. 주문 전 체크만 확인하세요.'; }
     var hay = normQ(q || '') + normQ(cat.name);
     var health = cat.health || '';
-    if (!health && /(건강|알레르기|임신|복용|질환|보약)/.test(hay)) health = '건강·섭취와 관련된 선물은 알레르기·복용 중인 약·임신·질환에 따라 달라질 수 있어요 — 확인 필요(안전 보장 아님).';
+    if (!health && /(건강|알레르기|임신|복용|질환|보약)/.test(hay)) health = '건강·섭취와 관련된 선물은 알레르기·복용 중인 약·임신·질환에 따라 달라질 수 있어요 — 확인 필요 신호(안전 보장 아님 · 의학적 판정 아님).';
     var order = { risk: 0, check: 1, note: 2, ok: 3 };
     reasons.sort(function (a, b) { return order[a.k] - order[b.k]; });
     return { cat: catKey, catName: cat.name, tags: tags, score: score, level: level, label: label, advice: advice,
@@ -1294,7 +1294,7 @@
       '</div>' +
       '<p class="mr-advice">' + esc(a.advice) + '</p>' +
       '<ul class="mr-reasons">' + whyHtml + '</ul>' +
-      (a.health ? '<div class="mr-health"><span class="mr-health-tag">확인 필요</span><p>' + esc(a.health) + '</p></div>' : '') +
+      (a.health ? '<div class="mr-health"><span class="mr-health-tag">확인 필요 신호</span><p>' + esc(a.health) + '</p></div>' : '') +
       '<div class="mr-alts"><div class="mr-alts-head"><h3>대체 처방 3안</h3>' +
       '<span class="small muted">‘' + esc(a.sit.cardName) + '’ · ' + esc(a.budget.short) + ' · 걱정 ‘' + esc(a.concern.short) + '’ 기준 · AI 6곳 언급 데이터</span></div>' +
       '<div class="alt-grid">' + alts + '</div>' +
@@ -1303,7 +1303,7 @@
       '<a class="btn-ghost" href="/mine/">다른 선물 검사하기</a></p></div>' +
       '<div class="mine-share"><div class="ms-canvas"><canvas id="mine-canvas" width="1080" height="1350" aria-label="이 선물은 왜 위험할까 카드 미리보기"></canvas></div>' +
       '<div class="ms-copy"><h3>‘이 선물은 왜 위험할까’ 카드로 저장</h3>' +
-      '<p>선물 이름, 판정, 위험 이유, 확인 필요, 대체 3안을 한 장 카드(1080×1350)로 담았습니다. 이미지로 저장해 쇼핑할 때 보거나 가족·동료에게 보여 주세요.</p>' +
+      '<p>선물 이름, 판정, 위험 이유, 확인 필요 신호, 대체 3안을 한 장 카드(1080×1350)로 담았습니다. 이미지로 저장해 쇼핑할 때 보거나 가족·동료에게 보여 주세요.</p>' +
       '<div class="actions"><button type="button" class="btn" id="mine-save">카드 이미지 저장 (PNG)</button>' +
       '<button type="button" class="btn-ghost" id="mine-copy">결과 링크 복사</button></div>' +
       '<div class="share-status" id="mine-status" role="status"></div></div></div>' +
@@ -1526,7 +1526,7 @@
     if (a.health && y + 86 < footTop - 116) {
       ctx.fillStyle = '#FBF1E8'; ctx.fillRect(X, y, MAXW, 78);
       ctx.strokeStyle = RUST; ctx.lineWidth = 1.5; ctx.strokeRect(X, y, MAXW, 78);
-      ctx.fillStyle = RUST; ctx.font = font(500, 17, MONO); ctx.fillText('확인 필요 — 안전 보장 아님', X + 14, y + 24);
+      ctx.fillStyle = RUST; ctx.font = font(500, 17, MONO); ctx.fillText('확인 필요 신호 — 안전 보장 아님', X + 14, y + 24);
       ctx.fillStyle = INK; ctx.font = font(400, 17, SANS);
       drawLines(wrap(a.health, MAXW - 28).slice(0, 2), X + 14, y + 46, 22);
       y += 92;

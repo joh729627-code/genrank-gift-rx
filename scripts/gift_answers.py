@@ -23,6 +23,14 @@ ANS_DIR = os.path.join(APP, "data", "snapshot", "gift-answers")
 # 대표 질문: 첫 화면(HTML)에 버튼 없이 완성 결과 1건으로 보여줄 질문
 HERO_SLUG = "food-wine-best-wine-gift"
 
+# 지표 설득력 보강용 질문 묶음 (카테고리 키 기준)
+#   DRINK_CATS: 와인·위스키·전통주·차 — 술·차라서 복용약 상호작용이 특히 걱정되는 4개 질문
+#   FOOD_CATS : 위 4개 + 초콜릿 — 먹는 선물 5개 질문
+DRINK_CATS = ["products-food-wine", "products-food-spirits", "products-food-makgeolli", "products-food-tea"]
+FOOD_CATS = DRINK_CATS + ["products-food-chocolate"]
+DRINK_LABEL = "와인·위스키·전통주·차"
+FOOD_LABEL = "와인·위스키·전통주·차·초콜릿"
+
 # ── 주의 항목 정의 ────────────────────────────────────────────────────────────
 # core 4종: 모든 선물에 공통으로 걸릴 수 있는 주의 (복용약·알레르기·교환/환불·유통기한/보관)
 # extra 2종: 질문에 따라 자주 빠지는 주의 (카페인·임신 / 어린이 안전)
@@ -132,8 +140,8 @@ CAUTIONS = [
 
 # 공식 자료 모음에 함께 보여 줄 선물·소비자 안내 (GenRank 데이터 아님)
 OFFICIAL_EXTRA = [
-    {"org": "국민권익위원회", "label": "청탁금지법(김영란법) 안내 — 직무 관련 공직자등에게 선물할 때",
-     "url": "https://www.acrc.go.kr/"},
+    {"org": "국민권익위원회", "label": "한눈에 보는 청탁금지법 — 금품등 수수 금지(선물 가액 기준)",
+     "url": "https://www.acrc.go.kr/menu.es?mid=a10101060300"},
     {"org": "한국소비자원", "label": "소비자분쟁해결기준 (품목별 교환·환불 기준)",
      "url": "https://www.kca.go.kr/odr/cm/in/rsltnCrtral.do"},
 ]
@@ -225,6 +233,8 @@ def analyze_dir(ans_dir=None):
             "generated_date": "", "generated_kst": "", "measured_kst": "", "chars_total": 0,
             "models": [], "stale_questions": [], "hero": None, "san_answers": {t: 0 for t in SANITY_TERMS},
             "skipped_total": 0,
+            "drink_group": {"cats": list(DRINK_CATS), "label": DRINK_LABEL, "questions": 0, "answers": 0, "medication": 0, "slugs": []},
+            "food_group": {"cats": list(FOOD_CATS), "label": FOOD_LABEL, "questions": 0, "answers": 0, "medication": 0, "slugs": []},
         }
 
     # 가장 최신 측정 주만 '현재'로 쓴다 (새 주가 일부만 들어온 경우 이전 주는 stale로 표시).
@@ -316,6 +326,16 @@ def analyze_dir(ans_dir=None):
     san_answers = {t: sum(1 for q in questions for a in q["answers"] if a["counted"] and t in a["text"]) for t in SANITY_TERMS}
     gen_iso = max((x["generated_at"] for x in questions if x["generated_at"]), default="")
     meas_iso = max((x["measured_at"] for x in questions if x["measured_at"]), default="")
+
+    def _cat_group(cat_keys, label):
+        gq = [x for x in questions if any(k in cat_keys for k in (x.get("categories") or []))]
+        return {"cats": list(cat_keys), "label": label, "questions": len(gq),
+                "answers": sum(x["counted"] for x in gq),
+                "medication": sum(x["counts"]["medication"] for x in gq),
+                "slugs": [x["slug"] for x in gq]}
+
+    drink_group = _cat_group(DRINK_CATS, DRINK_LABEL)
+    food_group = _cat_group(FOOD_CATS, FOOD_LABEL)
     return {
         "empty": False,
         "questions": questions,
@@ -340,6 +360,8 @@ def analyze_dir(ans_dir=None):
         "hero": hero,
         "san_answers": san_answers,
         "skipped_total": sum(x["skipped"] for x in questions),
+        "drink_group": drink_group,
+        "food_group": food_group,
     }
 
 
