@@ -118,10 +118,10 @@ class Dataset:
         facts.append({
             "id": "gift-question",
             "stat": "%d/%d" % (gift_q, active_q),
-            "kicker": "선물 카테고리 %d곳 · 브랜드 %s곳 · 질문 %d개(active %d)" % (len(keys), format(pool_brands, ","), total_q, active_q),
+            "kicker": "선물 관련 카테고리 %d곳(처방 사용 %d곳) · 브랜드 %s곳 · 질문 %d개(active %d)" % (len(keys), len(self.pool_keys), format(pool_brands, ","), total_q, active_q),
             "title": "AI에게 ‘선물’이라고 직접 묻는 active 질문은 %d개 중 %d개(%.1f%%)뿐" % (active_q, gift_q, gift_q / max(active_q, 1) * 100),
-            "body": "선물 관련 %d개 카테고리의 active 질문 %d개를 전부 읽었습니다. ‘선물’이 들어간 질문은 %d개이고, 가격·가성비를 묻는 질문은 %d개(%s %d + 가성비 %d). AI는 ‘선물’보다 카테고리와 예산으로 묻는 질문에 답합니다 — 그래서 이 서비스는 %d개 질문을 받는 사람·상황·예산 축으로 다시 씁니다." % (
-                len(keys), active_q, gift_q, price_q + value_q, "금액 기준", price_q, value_q, active_q),
+            "body": "선물 관련 %d개 카테고리의 active 질문 %d개를 전부 읽었습니다(이 중 %d곳을 처방에 사용). ‘선물’이 들어간 질문은 %d개이고, 가격·가성비를 묻는 질문은 %d개(%s %d + 가성비 %d). AI는 ‘선물’보다 카테고리와 예산으로 묻는 질문에 답합니다 — 그래서 이 서비스는 %d개 질문을 받는 사람·상황·예산 축으로 다시 씁니다." % (
+                len(keys), active_q, len(self.pool_keys), gift_q, price_q + value_q, "금액 기준", price_q, value_q, active_q),
             "links": links1,
         })
         # 2) 대표 브랜드 167곳의 4주 언급률 격차

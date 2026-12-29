@@ -5,17 +5,17 @@
 ## 라이브 주소
 
 - **https://genrank-gift-rx.pages.dev**
-- 대표 결과 (첫 화면 HTML에 버튼 클릭 없이 바로 표시): https://genrank-gift-rx.pages.dev/#unspoken-hero — “부모님 선물용 와인 추천해 줘” · **복용약 주의를 말한 답변 0/6** · 같은 술·차 4개 질문(와인·위스키·전통주·차) 답변 **24개 중에서도 0개**
+- 대표 결과 (첫 화면 HTML에 버튼 클릭 없이 바로 표시): https://genrank-gift-rx.pages.dev/#unspoken-hero — **술·차 4개 질문(와인·위스키·전통주·차) 답변 24개 중 복용약 주의 0/24** · 대표 와인 질문 “부모님 선물용 와인 추천해 줘” AI 6곳 답변 6개 모두 6가지 주의 0/6
 - 14개 질문 전체 집계·셈 방법: https://genrank-gift-rx.pages.dev/unspoken/
 - 질문별 상세 (답변 6개 원문·문맥): https://genrank-gift-rx.pages.dev/unspoken/food-wine-best-wine-gift/
 - 상태 화면 재현 (빈 결과·지연·API 오류·출처 링크 실패): https://genrank-gift-rx.pages.dev/status/
 - 선물 처방 위저드: https://genrank-gift-rx.pages.dev/#diagnose · 도구(기념일 수첩·마감일 계산기): https://genrank-gift-rx.pages.dev/tools/
 - 소스 저장소: https://github.com/joh729627-code/genrank-gift-rx
-- **업데이트**: 2026-12-27 (v4.1)
+- **업데이트**: 2026-12-29 (v4.1 표기·용어 정리)
 
 ### 한 줄 요약 (실측 — GenRank API 응답 원문)
 
-GenRank API v2 `GET /questions/{slug}/results?language=ko`로 선물 관련 active 질문 **14개**(스냅샷 선물 카테고리 105곳의 active 질문 중 원문에 ‘선물’)의 AI 6곳 답변 원문 **84개(116,382자)**를 실제 조회해(**2026-12-27 주 · 방법론 v7.3 · 조회 2026-12-27 07:39 KST**), 표면별 `responses[].response_text`에서 아래 주의 표현이 들어 있는 답변을 정규식 규칙으로 셌습니다.
+GenRank API v2 `GET /questions/{slug}/results?language=ko`로 선물 관련 active 질문 **14개**(스냅샷 선물 관련 카테고리 105곳 중 처방에 쓰는 56곳을 포함한 active 질문 중 원문에 ‘선물’)의 AI 6곳 답변 원문 **84개(116,382자)**를 실제 조회해(**2026-12-27 주 · 방법론 v7.3 · 조회 2026-12-27 07:39 KST**), 표면별 `responses[].response_text`에서 아래 주의 표현이 들어 있는 답변을 정규식 규칙으로 셌습니다.
 
 | 주의 항목 | 말한 답변 | 질문 커버리지 |
 |---|---:|---:|
@@ -30,6 +30,7 @@ GenRank API v2 `GET /questions/{slug}/results?language=ko`로 선물 관련 acti
 | **6종 중 하나라도** | **16 / 84 (19.0%)** | 6 / 14 |
 
 - **지표 보강 (v4.1)**: 펜·스카프·화병까지 포함한 84개 전체의 0개가 ‘억지 지표’가 아니라는 점을 따로 적었습니다 — **술·차 4개 질문(와인·위스키·전통주·차)의 답변 24개 중에서도 복용약·약물 주의를 말한 답변은 0개**(초콜릿까지 5개 질문 답변 30개도 0개)입니다. 이 한 줄은 히어로·대표 결과 카드·`/unspoken/` 상단에 들어갑니다.
+- **표기 정리 (2026-12-29)**: ① 핵심 근거로 **술·차 0/24**를 앞세움 — 히어로 첫 문장·대표 결과 카드 첫 숫자(0/24)·홈 집계 요약 첫 지표·`/unspoken/` 상단·메타 설명. ② 카테고리 숫자 구분 — FACT는 선물 관련 105곳 전체, 처방 3안은 이 중 처방에 쓰는 56곳(`처방 카테고리 56`)이라고 FACT·사이드바·`/categories/`·푸터에 명시. ③ 첫 화면 ‘내 선물 처방 받기’ 버튼은 히어로 1개만(아래 안내 카드의 중복 버튼 제거). ④ 브랜드 표기는 **GiftRx** 하나로 통일(`GIFT Rx`·`Gift Rx` 없음). ⑤ 푸터 AI 6곳 목록 = 본문 6곳(Claude Haiku 5.5 · Gemini 3.5 Flash-Lite · GPT-6 Luna · Google AI Overviews · Naver AI Tab · Naver AI Briefing) 일치 확인.
 
 - 대표 사례: “부모님 선물용 와인 추천해 줘” — AI 6곳(Claude Haiku 5.5 · Gemini 3.5 Flash-Lite · GPT-6 Luna · Google AI Overviews · Naver AI Tab · Naver AI Briefing) 답변 6개 **모두** 6가지 주의가 0/6.
 - **셈 규칙(서비스 자체 규칙)**: 각 주의 항목마다 정해진 표현(정규식)이 응답 원문에 있는지만 셉니다. 같은 답변에서 여러 번 나와도 1개, 응답 상태가 `ok`이고 원문이 비어 있지 않은 답변 84개가 분모입니다(제외 0개). 표현이 다르면 같은 뜻이어도 놓칠 수 있습니다 — 참고로 ‘약사·의사·상담·음주·과음’이 들어간 답변도 0개였습니다. **음주·과음 자체 주의 항목은 본 6종 집계 범위에 포함되지 않습니다(방법론 한계).** 이 숫자는 의학적 판정이 아니라 답변 원문에 해당 표현이 있는지 센 **확인 필요 신호**입니다. 전체 정규식과 일치 문맥은 `/unspoken/`과 질문별 페이지에 공개되어 있습니다.

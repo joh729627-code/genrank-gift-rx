@@ -247,13 +247,13 @@
     var d = o.date.replace(/-/g, '');
     var end = addDaysStr(o.date, 1).replace(/-/g, '');
     var lines = [
-      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gift Rx//GenRank Gift Prescription//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GiftRx//GenRank Gift Prescription//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
       'BEGIN:VEVENT',
       'UID:giftrx-' + d + '-' + Math.random().toString(36).slice(2, 10) + '@genrank-gift-rx.pages.dev',
       'DTSTAMP:' + dtstamp,
       'DTSTART;VALUE=DATE:' + d,
       'DTEND;VALUE=DATE:' + end,
-      'SUMMARY:' + icsEsc('D-14 · ' + o.label + ' 선물 주문 준비 (Gift Rx)'),
+      'SUMMARY:' + icsEsc('D-14 · ' + o.label + ' 선물 주문 준비 (GiftRx)'),
       'DESCRIPTION:' + icsEsc(o.desc + '\n출처: GenRank.com · 측정 주 ' + (data && data.meta ? data.meta.week : '2026-12-20')),
       'URL:' + o.url,
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P14D',

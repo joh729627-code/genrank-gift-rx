@@ -103,7 +103,7 @@ class Site:
             '<header class="site-head"><div class="wrap">\n'
             '<a class="brand" href="/"><span class="rx-mark" aria-hidden="true">Rx</span>'
             '<span><span class="brand-name">선물 실패 방지 <b>처방전 · GiftRx</b></span>'
-            '<span class="brand-sub">GIFT Rx · 출처 GenRank.com</span></span></a>\n'
+            '<span class="brand-sub">GiftRx · 출처 GenRank.com</span></span></a>\n'
             '<nav class="site-nav" aria-label="주요 메뉴">'
             '<a href="/unspoken/"%s>말 안 한 주의</a>'
             '<a href="/#diagnose"%s>처방 받기</a>'
@@ -126,7 +126,7 @@ class Site:
             '<span>선물 실패 방지 처방전 · GiftRx — GenRank 2027 공모전 개발 트랙 출품작</span></div>\n'
             '<p>GenRank 순위는 AI 6곳(%s)에 같은 질문을 했을 때 답변에 가장 많이 언급된 브랜드를 센 것입니다. 제품의 품질·판매량 순위가 아니며, GenRank.com의 보증이나 후원을 받지 않습니다. '
             '가격대 가이드·피해야 할 선물·체크리스트·건네는 말은 이 서비스가 만든 참고 정보이며, 최종 가격은 구매처에서 확인해야 합니다.</p>\n'
-            '<p><a href="/unspoken/">AI가 말해주지 않은 것</a> · <a href="/status/">상태 화면</a> · <a href="/mine/">선물 지뢰 검사</a> · <a href="/tools/">기념일 수첩·마감일 계산기</a> · <a href="/cases/">상황별 처방 사례 6</a> · <a href="/faq/">FAQ 12</a> · <a href="/about/">이 서비스와 데이터 쓰임</a> · <a href="/situations/">상황별 선물 처방</a> · <a href="/categories/">선물 카테고리 56</a> · <a href="%s" target="_blank" rel="noopener">GenRank.com</a></p>\n'
+            '<p><a href="/unspoken/">AI가 말해주지 않은 것</a> · <a href="/status/">상태 화면</a> · <a href="/mine/">선물 지뢰 검사</a> · <a href="/tools/">기념일 수첩·마감일 계산기</a> · <a href="/cases/">상황별 처방 사례 6</a> · <a href="/faq/">FAQ 12</a> · <a href="/about/">이 서비스와 데이터 쓰임</a> · <a href="/situations/">상황별 선물 처방</a> · <a href="/categories/">처방 카테고리 56</a> · <a href="%s" target="_blank" rel="noopener">GenRank.com</a></p>\n'
             '</div></footer>\n<script src="/assets/app.js" defer></script>\n</body>\n</html>\n'
             % (C.GENRANK_BASE, C.MEASURED_WEEK, C.METHODOLOGY_VERSION, BUILD_DATE, ans_week, ans_method, ans_date, UPDATED_DATE, esc(models), C.GENRANK_BASE)
         )
@@ -320,7 +320,7 @@ class Site:
             '<section id="facts" class="sec facts-sec" aria-label="의외의 선물 데이터 팩트">'
             '<div class="sec-head"><span class="sec-no">✦</span><h2>의외의 선물 데이터 팩트</h2>'
             '<span class="sec-aside">GenRank API v2 스냅샷에서 직접 계산 · 측정 주 %s</span></div>'
-            '<p class="sec-intro">105개 선물 카테고리 · 40,773개 브랜드 · AI 6곳 · 질문 954개(active 709) 스냅샷에서 뽑은, 검색만으로는 잘 안 보이는 사실 4가지. 모든 수치는 GenRank.com 페이지에서 확인할 수 있습니다.</p>'
+            '<p class="sec-intro">GenRank 선물 관련 카테고리 105곳(이 중 처방에 쓰는 카테고리는 56곳) · 40,773개 브랜드 · AI 6곳 · 질문 954개(active 709) 스냅샷에서 뽑은, 검색만으로는 잘 안 보이는 사실 4가지. 아래 FACT는 선물 관련 105곳 전체를, 선물 처방 3안은 이 중 처방에 쓰는 56곳을 기준으로 계산했습니다. 모든 수치는 GenRank.com 페이지에서 확인할 수 있습니다.</p>'
             '<div class="fact-grid">%s</div></section>'
             % (C.MEASURED_WEEK, "".join(cards)))
 
@@ -641,9 +641,9 @@ class Site:
         fg = a.get("food_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.FOOD_LABEL}
         san = a.get("san_answers") or {}
         alc_cnt = san.get("음주", 0) + san.get("과음", 0)
-        scope_line = ("같은 술·차 4개 질문(%s)의 답변 %d개 중에서도 <b>복용약·약물 주의를 말한 답변은 %d개</b>입니다. "
+        scope_line = ("이 와인 질문의 AI 답변 %d개 중 복용약 주의를 말한 답변은 %d개이고, 같은 술·차 4개 질문(%s)의 답변 %d개 중에서도 <b>복용약·약물 주의를 말한 답변은 %d개</b>입니다. "
                       "초콜릿까지 5개 질문 답변 %d개도 %d개입니다."
-                      % (esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0),
+                      % (n, med_cnt, esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0),
                          fg.get("answers", 0), fg.get("medication", 0)))
         limit_line = ("방법론 한계 — <b>음주·과음 자체 주의 항목은 본 6종 집계 범위에 포함되지 않습니다</b>(‘음주·과음’ 표현이 들어간 답변 %d개). "
                       "이 숫자는 의학적 판정이 아니라 답변 원문에 해당 표현이 있는지 센 <b>확인 필요 신호</b>입니다." % alc_cnt)
@@ -656,8 +656,8 @@ class Site:
             '<div class="us-qbox"><p class="us-qlabel">GenRank 질문 · %s · %s</p>'
             '<h2 class="us-q"><a href="%s" target="_blank" rel="noopener">“%s”</a></h2>'
             '<p class="us-qmeta">AI 6곳 답변 %d개 · 응답 원문 %s자 전수 검사 · 조회 %s</p></div>\n'
-            '<div class="us-verdict"><span class="us-v-k">복용약 주의를 말한 답변</span>'
-            '<span class="us-v-n">%d<small>/%d</small></span><span class="us-v-t">AI 6곳 중 %d곳</span></div>\n'
+            '<div class="us-verdict"><span class="us-v-k">술·차 4개 질문 답변 중 복용약 주의를 말한 답변</span>'
+            '<span class="us-v-n">%d<small>/%d</small></span><span class="us-v-t">와인·위스키·전통주·차 · AI 6곳</span></div>\n'
             '</div>\n'
             '<div class="us-cells">%s</div>\n'
             '<p class="us-verdict-line">%s</p>\n'
@@ -678,7 +678,7 @@ class Site:
             '</section>\n'
             % (esc(a["week"]), esc(a["methodology"]), esc(cat), esc(rec["slug"]),
                q(q_url), esc(rec["text"]), n, format(rec["chars_total"], ","), esc(a["generated_kst"]),
-               med_cnt, n, med_cnt, self.us_counts_html(rec), verdict_line, scope_line, esc(model_line), limit_line,
+               dg.get("medication", 0), dg.get("answers", 0), self.us_counts_html(rec), verdict_line, scope_line, esc(model_line), limit_line,
                esc(rec["slug"]), self.us_rule_html(), self.us_official_html(brief=True, heading="빠진 주의 — 공식 자료로 확인하세요"),
                detail, q(q_url))
         )
@@ -692,17 +692,18 @@ class Site:
         n = a["answer_total"]
         nq = a["question_total"]
         med = next(c for c in a["cautions"] if c["key"] == "medication")
+        dg = a.get("drink_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.DRINK_LABEL}
         stat_cells = [
             (str(nq), "선물 질문 (active)"),
             (str(n), "AI 답변 원문 (6곳 × %d질문)" % nq),
+            ("%d / %d" % (dg.get("medication", 0), dg.get("answers", 0)), "술·차 4개 질문 답변 중 복용약 주의를 말한 답변 (0.0%)"),
             ("%d / %d" % (a["core_any"], n), "공통 4종 중 하나라도 말한 답변 (%.1f%%)" % a["core_any_pct"]),
             ("%d / %d" % (med["count"], n), "복용약 주의를 말한 답변 (%.1f%%)" % med["pct"]),
         ]
         stats = "".join('<div class="us-stat"><b>%s</b><span>%s</span></div>' % (esc(v), esc(l)) for v, l in stat_cells)
-        dg = a.get("drink_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.DRINK_LABEL}
-        dg_line = ("술·차 4개 질문(%s)의 답변 %d개 중에서도 <b>복용약·약물 주의를 말한 답변은 %d개</b> — 펜·스카프까지 포함한 84개 전체에서 0개인 데 이어, "
-                   "복용약 상호작용이 걱정되는 술·차 답변만 따로 봐도 0개입니다."
-                   % (esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0)))
+        dg_line = ("술·차 4개 질문(%s)의 답변 %d개 중에서도 <b>복용약·약물 주의를 말한 답변은 %d개</b> — 복용약 상호작용이 걱정되는 술·차 답변만 따로 봐도 %d개입니다. "
+                   "펜·스카프까지 포함한 %d개 전체에서도 복용약 주의는 %d개입니다."
+                   % (esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0), dg.get("medication", 0), n, med["count"]))
         bars = []
         for c in a["cautions"]:
             pct = c["pct"]
@@ -812,14 +813,13 @@ class Site:
         ex = next((e for e in C.EXAMPLES if e["href"].startswith("/result/") and "parents-birthday" in e["href"]),
                   next(e for e in C.EXAMPLES if e["href"].startswith("/result/")))
         return (
-            '<section id="quick-start" class="wrap qs-sec" aria-label="내 선물 처방 받기 — 빠른 진입">\n'
+            '<section id="quick-start" class="wrap qs-sec" aria-label="선물 처방 안내 — 4단계 진단">\n'
             '<div class="qs-card">\n'
-            '<div class="qs-copy"><p class="qs-k">선물 실패 방지 처방전 · GiftRx — 내 선물 처방 받기</p>\n'
+            '<div class="qs-copy"><p class="qs-k">선물 실패 방지 처방전 · GiftRx — 4단계 처방 안내</p>\n'
             '<h2 class="qs-h">누구에게 · 상황 · 예산 · 걱정, 4가지만 고르면 선물 3안을 처방합니다</h2>\n'
             '<p class="qs-sub">AI 6곳이 가장 많이 언급한 브랜드(GenRank)로 <b>피해야 할 선물</b>과 <b>안전한 대안 3안</b>을 고릅니다. '
             'AI가 말하지 않은 주의는 응답 원문 84개 집계로 확인합니다.</p></div>\n'
-            '<div class="qs-actions"><a class="btn" href="#diagnose">내 선물 처방 받기 <span class="arr">↓</span></a>'
-            '<a class="btn-ghost btn-sm" href="%s">완성 처방 예시 <span class="arr">→</span></a></div>\n'
+            '<div class="qs-actions"><a class="btn-ghost btn-sm" href="%s">완성 처방 예시 <span class="arr">→</span></a></div>\n'
             '</div></section>\n' % q(ex["href"])
         )
 
@@ -838,11 +838,12 @@ class Site:
         else:
             med = next(c for c in a["cautions"] if c["key"] == "medication")
             dg = a.get("drink_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.DRINK_LABEL}
-            hero_line = ("받는 사람·상황·예산·걱정만 고르면 AI 6곳 언급 데이터로 선물 3안을 처방합니다. "
-                         "선물 질문 %d개·AI 답변 %d개 전수 검사에서 공통 4종 주의를 말한 답변은 %d개(%.1f%%), 복용약은 %d개 — "
-                         "술·차 4개 질문(%s) 답변 %d개 중에서도 복용약 주의는 %d개였습니다."
-                         % (a["question_total"], a["answer_total"], a["core_any"], a["core_any_pct"], med["count"],
-                            dg.get("label", GA.DRINK_LABEL), dg.get("answers", 0), dg.get("medication", 0)))
+            fg = a.get("food_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.FOOD_LABEL}
+            hero_line = ("술·차 4개 질문(%s)에 대한 AI 6곳 답변 %d개 중 복용약 주의를 말한 답변은 %d개 — 와인·위스키·전통주·차(초콜릿까지 %d개) 답변에서도 %d개였습니다. "
+                         "선물 질문 %d개·AI 답변 %d개 전체로 보면 공통 4종 주의를 말한 답변 %d개(%.1f%%), 복용약은 %d개입니다. "
+                         "받는 사람·상황·예산·걱정만 고르면 AI 6곳 언급 데이터로 선물 3안을 처방합니다."
+                         % (dg.get("label", GA.DRINK_LABEL), dg.get("answers", 0), dg.get("medication", 0), fg.get("answers", 0), fg.get("medication", 0),
+                            a["question_total"], a["answer_total"], a["core_any"], a["core_any_pct"], med["count"]))
             week_kicker = a["week"]
         body = (
             '<div class="wrap">\n'
@@ -866,16 +867,16 @@ class Site:
             '<div class="note-box" style="margin-top:16px"><h3>이 서비스는</h3>'
             '<p>GenRank.com 한국 지수와 AI 답변 원문을 읽어 <b>선물 결정</b>에 필요한 형태로 바꿉니다. 받는 사람·상황·예산·걱정을 고르면 실패 위험 판정, 피해야 할 선물, 안전한 대안 3안을 처방합니다.</p>'
             '<p><a class="link-more" href="/about/">데이터 쓰임과 한계 보기 →</a> · <a class="link-more" href="/cases/">처방 사례 6 →</a> · <a class="link-more" href="/faq/">FAQ 12 →</a></p></div>\n'
-            '<div class="note-box" style="margin-top:16px"><h3>선물 카테고리 %d</h3><p class="small muted">카테고리마다 AI 6곳이 가장 많이 언급한 브랜드 3곳과 선물 포인트를 정리했습니다.</p>'
+            '<div class="note-box" style="margin-top:16px"><h3>처방 카테고리 %d</h3><p class="small muted">GenRank 선물 관련 카테고리 105곳 중 처방(받는 사람·상황·걱정)에 쓰는 %d곳입니다. 카테고리마다 AI 6곳이 가장 많이 언급한 브랜드 3곳과 선물 포인트를 정리했습니다.</p>'
             '<div class="cat-chips">%s</div><p style="margin-top:10px"><a class="link-more" href="/categories/">카테고리 전체 보기 →</a></p></div>\n'
             '</aside>\n'
             '</div></div>\n'
             % (esc(week_kicker), esc(hero_line), self.date_line_html(),
                self.quickstart_html(), self.unspoken_hero_html(), self.examples_html(), self._wizard_html(),
-               self.unspoken_summary_html(), self.facts_html(), self.tools_strip_html(), sit_rows, len(ds.pool_keys), chips)
+               self.unspoken_summary_html(), self.facts_html(), self.tools_strip_html(), sit_rows, len(ds.pool_keys), len(ds.pool_keys), chips)
         )
         title = "선물 실패 방지 처방전 · GiftRx — AI는 선물을 추천하면서 무엇을 말하지 않았을까 (GenRank 2027)"
-        desc = ("GenRank 선물 질문 14개에 대한 AI 6곳 답변 원문 84개를 전수 검사했습니다. 복용약 0/84 · 와인·위스키·전통주·차 24개 중에서도 0 · 알레르기 1/84 · 교환·환불 5/84 · 유통기한·보관 6/84. "
+        desc = ("술·차 4개 질문(와인·위스키·전통주·차)에 대한 AI 6곳 답변 24개 중 복용약 주의를 말한 답변 0개. GenRank 선물 질문 14개·AI 답변 84개 전수 검사에서 공통 4종 주의를 말한 답변 11개(13.1%) · 복용약 0/84 · 알레르기 1/84 · 교환·환불 5/84 · 유통기한·보관 6/84. "
                 "AI가 추천하면서 말하지 않은 주의를 공식 자료로 확인하고, 받는 사람·상황·예산에 맞는 선물 처방 3안도 받아 보세요. 출처: GenRank.com")
         jsonld = {
             "@context": "https://schema.org", "@type": "WebSite", "name": C.SERVICE_NAME,
@@ -905,16 +906,17 @@ class Site:
         n = a["answer_total"]
         nq = a["question_total"]
         med = next(c for c in a["cautions"] if c["key"] == "medication")
+        dg = a.get("drink_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.DRINK_LABEL}
+        fg = a.get("food_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.FOOD_LABEL}
         stat_cells = [
             (str(nq), "선물 질문 (active)"),
             (str(n), "AI 답변 원문 (6곳 × %d질문)" % nq),
+            ("%d / %d" % (dg.get("medication", 0), dg.get("answers", 0)), "술·차 4개 질문 답변 중 복용약 주의를 말한 답변 (0.0%)"),
             ("%d / %d" % (a["core_any"], n), "공통 4종 중 하나라도 말한 답변 (%.1f%%)" % a["core_any_pct"]),
             ("%d / %d" % (a["all_any"], n), "6종 중 하나라도 말한 답변 (%.1f%%)" % a["all_any_pct"]),
             ("%d / %d" % (med["count"], n), "복용약 주의를 말한 답변"),
         ]
         stats = "".join('<div class="us-stat"><b>%s</b><span>%s</span></div>' % (esc(v), esc(l)) for v, l in stat_cells)
-        dg = a.get("drink_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.DRINK_LABEL}
-        fg = a.get("food_group") or {"questions": 0, "answers": 0, "medication": 0, "label": GA.FOOD_LABEL}
         drink_line = ("술·차·초콜릿 등 먹는 선물만 따로 봐도: <b>%s 4개 질문의 답변 %d개 중 복용약 주의를 말한 답변 %d개</b>"
                       "(%s까지 5개 질문 답변 %d개 중 %d개). 펜·스카프까지 포함한 84개 전체의 0개가 ‘억지 지표’가 아니라는 뜻입니다."
                       % (esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0),
@@ -942,7 +944,7 @@ class Site:
             '<span class="sec-aside">규칙 기반 · 서비스 자체 셈</span></div>'
             '<ul class="plain-list">'
             '<li><b>API 경로</b> — GenRank API v2 <span class="mono">GET /questions/{slug}/results?language=ko</span>를 선물 질문 %d개에 대해 질문별로 1회씩 조회했습니다(2026-12-27 · 쿼터 14건). 응답의 <span class="mono">responses[].response_text</span>가 표면(AI 6곳)별 원문 답변입니다.</li>'
-            '<li><b>대상 질문</b> — 스냅샷의 선물 카테고리 105곳 active 질문 중 원문에 ‘선물’이 들어간 질문 전부(%d개)입니다. 질문 원문과 GenRank 질문 페이지 링크를 아래 목록에 그대로 두었습니다.</li>'
+            '<li><b>대상 질문</b> — 스냅샷의 선물 관련 카테고리 105곳(이 중 처방에 쓰는 카테고리는 56곳)의 active 질문 중 원문에 ‘선물’이 들어간 질문 전부(%d개)입니다. 질문 원문과 GenRank 질문 페이지 링크를 아래 목록에 그대로 두었습니다.</li>'
             '<li><b>셈 규칙</b> — 주의 항목마다 표의 “찾는 표현”을 정규식으로 응답 원문에서 찾습니다. 항목별로 응답 1개에서 여러 번 나와도 1개로 셉니다. 분모는 응답 상태가 ok이고 원문이 비어 있지 않은 답변 %d개입니다(제외 %d개).</li>'
             '<li><b>세지 않은 것 / 한계</b> — 표현이 다르면 같은 뜻이어도 놓칩니다. 참고로 ‘약사·의사·상담·음주·과음’ 표현이 들어간 답변은 %s였습니다. <b>음주·과음 자체 주의 항목은 본 6종 집계 범위에 포함되지 않습니다</b>(방법론 한계). 키워드 규칙은 서비스 자체 규칙이며 GenRank의 판정이 아니고, 이 숫자는 의학적 판정이 아니라 답변 원문에 표현이 있는지 센 <b>확인 필요 신호</b>입니다.</li>'
             '<li><b>세 가지를 구분합니다</b> — ① 답변 원문·표면·질문·측정 주는 <b>GenRank API 데이터</b>, ② 주의 포함 여부 O/X는 <b>이 서비스의 정규식 규칙</b>, ③ 공식 자료 링크는 정부·공공기관 페이지로 서비스가 덧붙인 <b>참고 링크</b>입니다.</li>'
@@ -970,8 +972,8 @@ class Site:
             '<p class="kicker">AI가 말해주지 않은 것 · GENRANK API RESPONSE AUDIT</p>'
             '<h1>AI는 선물을 추천하면서, 무엇을 말하지 않았을까</h1>'
             '<p class="lede">GenRank에 올라온 선물 질문 %d개에 AI 6곳이 답한 원문 %d개를 전수 검사했습니다. '
-            '복용약·알레르기·교환·환불·유통기한·보관 같은 공통 4종 주의를 하나라도 말한 답변은 <b>%d개(%s%%)</b>, '
-            '복용약 주의는 <b>%d개</b>였습니다. 술·차 4개 질문(%s)의 답변 %d개 중에서도 복용약 주의는 <b>%d개</b>입니다. '
+            '핵심 근거 — 술·차 4개 질문(%s)의 답변 %d개 중 복용약·약물 주의를 말한 답변은 <b>%d개</b>입니다. '
+            '선물 질문 전체로 보면 알레르기·교환·환불·유통기한·보관 같은 공통 4종 주의를 하나라도 말한 답변은 <b>%d개(%s%%)</b>, 복용약 주의는 <b>%d개</b>였습니다. '
             '모두 GenRank API <span class="mono">questions/{slug}/results</span> 응답 원문에서 규칙으로 센 실측값이며, 의학적 판정이 아닌 <b>확인 필요 신호</b>입니다.</p>'
             '<div class="meta-row"><span class="tag">측정 주 %s</span><span class="tag">방법론 v%s</span><span class="tag">마지막 갱신 %s</span>'
             '<span class="tag">응답 원문 %s자</span><span class="tag">출처: GenRank.com</span></div>%s'
@@ -983,13 +985,13 @@ class Site:
             '<span class="sec-aside">공통 4종 + 추가 2종</span></div>'
             '<div class="us-stats">%s</div><p class="us-scope-line">%s</p>%s</section>\n'
             '%s\n%s\n%s\n%s\n%s\n</div>'
-            % (nq, n, a["core_any"], a["core_any_pct"], med["count"], esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0),
+            % (nq, n, esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0), a["core_any"], a["core_any_pct"], med["count"],
                esc(a["week"]), esc(a["methodology"]),
                esc(a["generated_kst"]), format(a["chars_total"], ","), self.date_line_html(), stats, drink_line, table, method, official, qlist,
                self.source_box(), note_html)
         )
         title = "AI가 말해주지 않은 것 — 선물 질문 14개 · AI 답변 84개 전수 집계 | 선물 실패 방지 처방전 · GiftRx"
-        desc = ("GenRank 선물 질문 14개에 대한 AI 6곳 답변 원문 84개를 전수 검사. 복용약 0/84 · 알레르기 1/84 · 교환·환불 5/84 · 유통기한·보관 6/84 · "
+        desc = ("술·차 4개 질문(와인·위스키·전통주·차) AI 답변 24개 중 복용약 주의 0/24. GenRank 선물 질문 14개·답변 84개 전수 검사: 공통 4종 주의 11/84 · 알레르기 1/84 · 교환·환불 5/84 · 유통기한·보관 6/84 · "
                 "카페인 3/84 · 어린이 안전 2/84. 응답 원문 링크와 공식 자료(식약처·소비자원·국가기술표준원) 포함. 출처: GenRank.com")
         self.write("/unspoken/", self.page(title, desc, "/unspoken/", "default", body, active="unspoken", datapage="unspoken-index"))
         self.add_url("/unspoken/", 0.9)
@@ -1234,8 +1236,8 @@ class Site:
             '<span class="sec-aside">GenRank API questions/{slug}/results 응답 원문 실측 · %s 주 · 방법론 v%s</span></div>'
             '<p class="lede">GenRank에 올라온 선물 질문 %d개(active, 원문에 ‘선물’)에 AI 6곳이 답한 원문 %d개(%s자)를 '
             'GenRank API v2 <span class="mono">GET /questions/{slug}/results?language=ko</span>로 받아, 응답 원문 <span class="mono">responses[].response_text</span>에 '
-            '주의 표현이 들어 있는지 정규식 규칙으로 셌습니다. 그 결과 공통 4종 주의 중 하나라도 말한 답변은 %d/%d(%.1f%%)였고, '
-            '술·차 4개 질문(%s) 답변 %d개 중에서도 복용약 주의는 <b>%d개</b>였습니다.</p>'
+            '주의 표현이 들어 있는지 정규식 규칙으로 셌습니다. 그 결과 술·차 4개 질문(%s) 답변 %d개 중에서도 복용약 주의는 <b>%d개</b>였고, '
+            '공통 4종 주의 중 하나라도 말한 답변은 %d/%d(%.1f%%)였습니다.</p>'
             '<ul class="plain-list">%s</ul>'
             '<div class="guide-box" style="margin-top:14px"><b>세 가지 구분</b> — ① 답변 원문·표면·질문·측정 주는 <b>GenRank API 데이터</b>, '
             '② 주의 포함 여부 O/X는 <b>서비스 자체 정규식 규칙</b>(GenRank의 판정 아님), ③ 공식 자료 링크(식약처·한국소비자원·국가기술표준원·국민권익위원회)는 '
@@ -1248,7 +1250,7 @@ class Site:
             '<li><b>옮긴 도구</b> — v3 홈의 기념일 수첩·주문 마감일 계산기는 <a href="/tools/">/tools/</a>로 옮겼습니다. 처방 데이터 스냅샷은 %s 주(방법론 v%s), AI 답변 원문은 %s 주(방법론 v%s) 기준입니다.</li>'
             '</ul></section>'
             % (UPDATED_DATE, esc(a["week"]), esc(a["methodology"]), nq, n, format(a["chars_total"], ","),
-               a["core_any"], n, a["core_any_pct"], esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0), rows,
+               esc(dg.get("label", GA.DRINK_LABEL)), dg.get("answers", 0), dg.get("medication", 0), a["core_any"], n, a["core_any_pct"], rows,
                C.MEASURED_WEEK, C.METHODOLOGY_VERSION, esc(a["week"]), esc(a["methodology"])))
 
     # ── 2. 결과 화면 셸 ────────────────────────────────────────────────────
@@ -1396,14 +1398,14 @@ class Site:
             blocks.append('<section class="sec"><div class="sec-head"><h2>%s</h2><span class="sec-aside">%s</span></div><ul class="plain-list">%s</ul></section>'
                           % (esc(p["name"]), esc(p["desc"]), "".join(rows)))
         body = (
-            '<div class="wrap"><header class="page-head"><p class="crumbs"><a href="/">홈</a> / 선물 카테고리</p>'
-            '<h1>선물 카테고리 %d</h1>'
-            '<p class="lede">선물로 자주 고민되는 %d개 카테고리마다 AI 6곳이 가장 많이 언급한 브랜드 3곳, 선물 포인트, 소비자 질문 원문, 참고 가격대를 정리했습니다. 카테고리를 누르면 이 카테고리가 추천되는 선물 상황과 구매 전 체크리스트를 볼 수 있습니다.</p>'
+            '<div class="wrap"><header class="page-head"><p class="crumbs"><a href="/">홈</a> / 처방 카테고리</p>'
+            '<h1>처방 카테고리 %d</h1>'
+            '<p class="lede">GenRank 선물 관련 카테고리 105곳 중 이 서비스가 선물 처방(받는 사람·상황·걱정)에 쓰는 %d곳입니다. 카테고리마다 AI 6곳이 가장 많이 언급한 브랜드 3곳, 선물 포인트, 소비자 질문 원문, 참고 가격대를 정리했습니다. 카테고리를 누르면 이 카테고리가 추천되는 선물 상황과 구매 전 체크리스트를 볼 수 있습니다.</p>'
             '<div class="meta-row"><span class="tag">측정 주 %s</span><span class="tag">한국 지수 v%s</span><span class="tag">출처: GenRank.com</span></div></header>%s%s</div>'
             % (len(ds.pool_keys), len(ds.pool_keys), C.MEASURED_WEEK, C.METHODOLOGY_VERSION, "".join(blocks), self.source_box())
         )
-        self.write("/categories/", self.page("선물 카테고리 56 — AI 6곳이 가장 많이 언급한 선물 브랜드 | 선물 실패 방지 처방전 · GiftRx",
-                                              "차·와인·향수·식기·장난감·반려동물 용품 등 선물 카테고리 56곳의 AI 6곳 언급 상위 브랜드와 선물 포인트. 출처: GenRank.com",
+        self.write("/categories/", self.page("처방 카테고리 56 — AI 6곳이 가장 많이 언급한 선물 브랜드 | 선물 실패 방지 처방전 · GiftRx",
+                                              "GenRank 선물 관련 카테고리 105곳 중 처방에 쓰는 56곳. 차·와인·향수·식기·장난감·반려동물 용품 등 56개 카테고리의 AI 6곳 언급 상위 브랜드와 선물 포인트. 출처: GenRank.com",
                                               "/categories/", "default", body, active="categories"))
         self.add_url("/categories/", 0.7)
         for k in ds.pool_keys:
@@ -1839,7 +1841,7 @@ class Site:
             '<li><b>4. 처방전</b> — 1순위(정석) / 2·3순위 조합 / 예산 맞춤·대안 = 3안 — 각 카드 안에 ‘AI 6곳 중 몇 곳 언급 · 측정 주 · 출처 GenRank.com’ 배지와 브랜드·카테고리·질문 페이지 직접 링크를 붙입니다. 피해야 할 선물 2~3개(금지 목록 — 규칙 근거 + GenRank 데이터), 건네는 말, 체크리스트, 공유 카드를 만듭니다.</li>'
             '<li><b>5. 실패 위험 판정</b> — 걱정 유형·예산 불확실성·금지 품목 위험 태그로 100점 만점의 참고 지수와 ‘높음/보통/낮음’을 결정적으로 계산해 결과의 첫 화면에 둡니다(서비스 자체 규칙).</li>'
             '<li><b>6. 행동으로</b> — 받을 날짜를 넣으면 주말·공휴일(2027년 월력요항)을 뺀 주문 마감일을 역산하고, 기념일 D-day 저장(localStorage)·기념일 2주 전 알림 캘린더(.ics)·쇼핑 검색 링크·결과 링크 복사/공유를 제공합니다. 은사·직장동료 선물에는 청탁금지법(김영란법) 기준 배지와 유의사항을 붙입니다.</li>'
-            '<li><b>7. 의외의 데이터 팩트</b> — 105개 선물 카테고리·40,773개 브랜드·954개 질문(active 709) 스냅샷에서 직접 계산한 사실 4가지(‘선물’ 질문은 709개 중 14개, 대표 브랜드 언급률 8.4배 차이 등)를 홈에 근거 링크와 함께 보여 줍니다.</li>'
+            '<li><b>7. 의외의 데이터 팩트</b> — 선물 관련 105개 카테고리(이 중 처방에는 56곳 사용)·40,773개 브랜드·954개 질문(active 709) 스냅샷에서 직접 계산한 사실 4가지(‘선물’ 질문은 709개 중 14개, 대표 브랜드 언급률 8.4배 차이 등)를 홈에 근거 링크와 함께 보여 줍니다.</li>'
             '<li><b>8. 추천 카드 근거 3종</b> — 카드마다 <b>맞는 이유</b>(관계·상황·예산) / <b>피해야 할 경우</b>(제외 조건) / <b>실패 방지 체크</b>(주문 마감일·포장/메시지 카드·교환 가능 여부)를 고정 표시합니다.</li>'
             '<li><b>9. v3 기능(2026-12-27)</b> — <a href="/mine/">선물 지뢰 검사</a>(괜찮음/주의/피하기 + 대체 3안 + ‘이 선물은 왜 위험할까’ PNG 카드) · 첫 화면 원클릭 예시 버튼 · 기념일 수첩(별명·기념일·취향 메모·지난 선물, localStorage, 개별 삭제/전체 초기화, 재방문 상단 ‘D-14 · 작년 선물과 겹치지 않게’ 알림) · <a href="/faq/">FAQ 12</a> · <a href="/cases/">상황별 사례 6(예시)</a>.</li>'
             '<li><b>10. v4.1 보완(2026-12-27)</b> — 히어로 바로 아래 <a href="/#quick-start">내 선물 처방 받기 빠른 진입 CTA</a>와 <a href="/#examples">완성 처방 예시 6</a>을 올리고 14개 질문 전수 집계는 위저드 아래로 내렸습니다. 술·차 4개 질문(와인·위스키·전통주·차) 답변 24개 중에서도 복용약 주의 0개임을 명시하고, PC 상세 페이지의 요약 상자 레이아웃을 고쳤습니다.</li>'
@@ -1984,9 +1986,10 @@ def build_og_images(ds, site_url):
     if not ds.answers.get("empty"):
         a = ds.answers
         med = next(c for c in a["cautions"] if c["key"] == "medication")
+        dg = a.get("drink_group") or {"answers": 0, "medication": 0}
         make("default.png", "AI가 말해주지 않은 것 · %s 주" % ans_week, "AI는 선물을 추천하면서, 무엇을 말하지 않았을까",
-             "선물 질문 %d개 · AI 답변 %d개 전수 검사 — 공통 4종 주의를 말한 답변 %d/%d · 복용약 %d/%d" % (
-                 a["question_total"], a["answer_total"], a["core_any"], a["answer_total"], med["count"], a["answer_total"]),
+             "술·차 4개 질문 답변 %d개 중 복용약 주의 %d/%d · 공통 4종 주의 %d/%d · 복용약 %d/%d" % (
+                 dg.get("answers", 0), dg.get("medication", 0), dg.get("answers", 0), a["core_any"], a["answer_total"], med["count"], a["answer_total"]),
              "출처: GenRank.com · AI 답변 원문 %s 주 · 처방 데이터 2026-12-20 주" % ans_week, stamp=ans_week)
     else:
         make("default.png", "GIFT PRESCRIPTION · 2026-12-20 주", "선물, 실패하기 전에 처방받으세요",
